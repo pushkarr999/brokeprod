@@ -1,0 +1,242 @@
+/* Fault Line — 16-bit RPG menu look.
+   One bold idea: every panel is a classic blue RPG dialogue window with a
+   white pixel border. Everything else stays quiet so long reads stay readable. */
+
+:root {
+  /* World */
+  --sky: #10123a;          /* page background: night overworld */
+  --sky-2: #181b52;
+  --win-top: #2d36a8;      /* RPG window gradient */
+  --win-bottom: #151a63;
+  --win-edge: #070926;     /* dark outline around the white border */
+  --frame: #f2f4ff;        /* the white window border */
+  --ink: #f2f4ff;          /* body text on windows */
+  --ink-soft: #b9bff0;
+  --ink-faint: #8a91d6;
+  --gold: #ffd75e;         /* cursor, focus, highlights */
+
+  /* Incident types (spec: outage blue, vulnerability amber, attack red, supply chain green) */
+  --c-outage: #5cc8ff;
+  --c-vuln: #ffb03a;
+  --c-attack: #ff6262;
+  --c-supply: #5fe39a;
+
+  /* States used by the replay list */
+  --s-healthy: #5fe39a;
+  --s-degraded: #ffd75e;
+  --s-failing: #ffb03a;
+  --s-down: #ff6262;
+  --s-compromised: #d48cff;
+  --s-recovering: #5cc8ff;
+
+  --font-pixel: 'Pixelify Sans', 'Courier New', monospace;
+  --font-text: 'Atkinson Hyperlegible', system-ui, sans-serif;
+
+  /* Type scale (perfect fourth, 1.333) */
+  --t-0: 0.875rem;
+  --t-1: 1.0625rem;
+  --t-2: 1.333rem;
+  --t-3: 1.777rem;
+  --t-4: 2.369rem;
+  --t-5: 3.157rem;
+
+  --gutter: 16px;
+  --measure: 68ch;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background-color: var(--sky);
+  /* faint pixel starfield, drawn with gradients so it costs no requests */
+  background-image:
+    radial-gradient(1px 1px at 12% 18%, #6a72d8 50%, transparent 51%),
+    radial-gradient(1px 1px at 67% 9%, #4e56b8 50%, transparent 51%),
+    radial-gradient(2px 2px at 83% 41%, #3b4299 50%, transparent 51%),
+    radial-gradient(1px 1px at 31% 63%, #4e56b8 50%, transparent 51%),
+    radial-gradient(1px 1px at 92% 87%, #6a72d8 50%, transparent 51%),
+    linear-gradient(var(--sky), var(--sky-2));
+  background-size: 420px 420px, 380px 380px, 520px 520px, 300px 300px, 460px 460px, 100% 100%;
+  background-attachment: fixed;
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: var(--t-1);
+  line-height: 1.6;
+}
+
+img { max-width: 100%; image-rendering: pixelated; }
+
+a { color: var(--gold); text-underline-offset: 3px; text-decoration-thickness: 2px; }
+a:hover { color: #fff; }
+
+:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-pixel);
+  font-weight: 600;
+  line-height: 1.15;
+  margin: 0 0 0.5em;
+  letter-spacing: 0.01em;
+}
+h1 { font-size: clamp(var(--t-3), 6vw, var(--t-5)); }
+h2 { font-size: var(--t-3); }
+h3 { font-size: var(--t-2); }
+
+p { margin: 0 0 1em; }
+
+.wrap {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+.skip {
+  position: absolute; left: -999px; top: 8px;
+  background: var(--gold); color: #000; padding: 8px 12px; z-index: 10;
+}
+.skip:focus { left: 8px; }
+
+/* ---------- The RPG window ---------- */
+.window {
+  position: relative;
+  background: linear-gradient(180deg, var(--win-top), var(--win-bottom));
+  border: 3px solid var(--frame);
+  border-radius: 8px;
+  box-shadow: 0 0 0 3px var(--win-edge), 6px 6px 0 3px rgba(4, 5, 24, 0.55);
+  padding: 20px;
+}
+.window > :last-child { margin-bottom: 0; }
+
+.window-title {
+  font-family: var(--font-pixel);
+  font-size: var(--t-2);
+  margin: 0 0 14px;
+  color: var(--ink);
+}
+
+/* ---------- Header / nav ---------- */
+.site-header { padding: 18px 0; }
+.site-header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.logo {
+  font-family: var(--font-pixel);
+  font-weight: 700;
+  font-size: var(--t-2);
+  color: var(--ink);
+  text-decoration: none;
+  display: inline-flex; align-items: center; gap: 10px;
+}
+.logo-mark { width: 28px; height: 28px; flex: none; }
+.nav { display: flex; gap: 4px; flex-wrap: wrap; font-family: var(--font-pixel); font-size: var(--t-1); }
+.nav a {
+  color: var(--ink-soft);
+  text-decoration: none;
+  padding: 6px 10px 6px 22px;
+  position: relative;
+}
+.nav a:hover, .nav a[aria-current='page'] { color: var(--ink); }
+.nav a[aria-current='page']::before, .nav a:hover::before {
+  content: '▶';
+  position: absolute; left: 4px; top: 50%; transform: translateY(-50%);
+  font-size: 0.7em; color: var(--gold);
+}
+
+/* ---------- Menu cursor (the one animated thing) ---------- */
+@keyframes blink { 50% { opacity: 0; } }
+.cursor { color: var(--gold); animation: blink 1s steps(1) infinite; }
+@media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
+
+/* ---------- Type badge + severity meter ---------- */
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-family: var(--font-pixel);
+  font-size: var(--t-0);
+  padding: 2px 8px;
+  border: 2px solid currentColor;
+  border-radius: 3px;
+  color: var(--type);
+  background: color-mix(in srgb, var(--type) 14%, transparent);
+  white-space: nowrap;
+}
+.t-outage { --type: var(--c-outage); }
+.t-vulnerability { --type: var(--c-vuln); }
+.t-attack { --type: var(--c-attack); }
+.t-supply_chain { --type: var(--c-supply); }
+
+.meter { display: inline-flex; gap: 3px; vertical-align: middle; }
+.meter i { width: 10px; height: 10px; background: rgba(255,255,255,.14); display: block; }
+.meter i.on { background: var(--type, var(--gold)); box-shadow: inset -2px -2px 0 rgba(0,0,0,.25); }
+
+/* ---------- Incident card (used in lists) ---------- */
+.cards { display: grid; gap: 22px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.card {
+  display: flex; flex-direction: column; gap: 8px;
+  text-decoration: none; color: var(--ink);
+  border-left: 6px solid var(--type);
+  padding: 16px 18px;
+  height: 100%;
+}
+.card:hover { color: var(--ink); }
+.card .badge { align-self: flex-start; }
+.card:hover .card-title { text-decoration: underline; text-decoration-color: var(--type); }
+.card-title { font-family: var(--font-pixel); font-size: var(--t-2); line-height: 1.2; margin: 0; }
+.card-tag { color: var(--ink-soft); font-size: var(--t-0); margin: 0; }
+.card-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--t-0); color: var(--ink-faint); margin-top: auto; }
+
+/* ---------- Buttons / menu choices ---------- */
+.btn {
+  display: inline-block;
+  font-family: var(--font-pixel);
+  font-size: var(--t-1);
+  color: #10123a;
+  background: var(--gold);
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 3px var(--win-edge), 4px 4px 0 3px rgba(4,5,24,.55);
+  padding: 8px 16px;
+  text-decoration: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.btn:hover { color: #10123a; background: #fff1b8; }
+.btn:active { transform: translate(2px, 2px); box-shadow: 0 0 0 3px var(--win-edge); }
+
+/* ---------- Prose (incident depths) ---------- */
+.prose { max-width: var(--measure); }
+.prose h3 { font-size: var(--t-2); margin-top: 1.6em; color: var(--gold); }
+.prose strong { color: #fff; }
+.prose ul, .prose ol { padding-left: 1.3em; margin: 0 0 1em; }
+.prose li { margin-bottom: 0.35em; }
+.prose li::marker { color: var(--gold); }
+.prose blockquote {
+  margin: 1.2em 0; padding: 4px 0 4px 16px;
+  border-left: 4px solid var(--gold);
+  color: var(--ink-soft); font-style: italic;
+}
+.prose code {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: 0.88em;
+  background: rgba(0,0,0,.28);
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+
+/* ---------- Footer ---------- */
+.site-footer { padding: 48px 0 40px; color: var(--ink-faint); font-size: var(--t-0); }
+.site-footer p { max-width: var(--measure); }
+
+/* ---------- Utilities ---------- */
+.visually-hidden {
+  position: absolute !important; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+.muted { color: var(--ink-soft); }
+.section { margin-top: 56px; }
+.section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.section-head h2 { margin: 0; }

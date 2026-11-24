@@ -1,0 +1,17 @@
+---
+import type { IncidentEntry } from '../lib/incidents.ts';
+import { formatDate } from '../lib/incidents.ts';
+import TypeBadge from './TypeBadge.astro';
+import Severity from './Severity.astro';
+interface Props { entry: IncidentEntry }
+const { data, id } = Astro.props.entry;
+---
+<a class={`window card t-${data.type}`} href={`/incidents/${id}/`}>
+  <TypeBadge type={data.type} />
+  <h3 class="card-title">{data.title}</h3>
+  <p class="card-tag">{data.tagline}</p>
+  <div class="card-meta">
+    <span>{formatDate(data.date, data.date_precision)}</span>
+    <Severity value={data.severity} type={data.type} />
+  </div>
+</a>

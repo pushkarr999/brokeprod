@@ -1,0 +1,7 @@
+---
+interface Props { value: number; type?: string }
+const { value, type } = Astro.props;
+---
+<span class={`meter ${type ? `t-${type}` : ''}`} role="img" aria-label={`Severity ${value} of 5`}>
+  {[1, 2, 3, 4, 5].map((n) => <i class={n <= value ? 'on' : ''} />)}
+</span>

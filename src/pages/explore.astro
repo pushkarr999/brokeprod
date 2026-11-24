@@ -1,0 +1,245 @@
+---
+import Base from '../layouts/Base.astro';
+import TypeBadge from '../components/TypeBadge.astro';
+import { getIncidents, formatDate, year, eraOf, ERAS, TYPE_META } from '../lib/incidents.ts';
+import { INCIDENT_TYPES, ROOT_CAUSES, DIFFICULTIES } from '../lib/taxonomy.ts';
+
+const all = await getIncidents();
+const uniq = (xs: string[]) => [...new Set(xs)].sort((a, b) => a.localeCompare(b));
+const companies = uniq(all.flatMap((e) => e.data.companies));
+const technologies = uniq(all.flatMap((e) => e.data.technologies));
+const usedCauses = ROOT_CAUSES.filter((rc) => all.some((e) => e.data.root_causes.includes(rc)));
+
+// Group by year for the timeline.
+const byYear = new Map<number, typeof all>();
+for (const e of all) {
+  const y = year(e.data.date);
+  byYear.set(y, [...(byYear.get(y) ?? []), e]);
+}
+const years = [...byYear.keys()].sort((a, b) => a - b);
+const first = years[0];
+const last = years.at(-1);
+
+const filters = [
+  { id: 'type', label: 'Type', options: INCIDENT_TYPES.map((t) => [t, TYPE_META[t].label]) },
+  { id: 'cause', label: 'Root cause', options: usedCauses.map((c) => [c, c]) },
+  { id: 'company', label: 'Company', options: companies.map((c) => [c, c]) },
+  { id: 'tech', label: 'Technology', options: technologies.map((t) => [t, t]) },
+  { id: 'difficulty', label: 'Difficulty', options: DIFFICULTIES.map((d) => [d, d]) },
+  { id: 'era', label: 'Era', options: ERAS.map((e) => [e.id, e.label]) },
+] as const;
+---
+<Base title="Explore the timeline" description={`Every incident from ${first} to ${last} on one timeline. Filter by type, root cause, company, technology, difficulty and era, or search the full text.`}>
+  <div class="explore-head">
+    <h1>Timeline, {first} to {last}</h1>
+    <p class="muted lead">{all.length} incidents in order. Bigger markers mean more severe. Filter or search to narrow it down.</p>
+  </div>
+
+  <form class="window controls" role="search" id="controls" onsubmit="return false">
+    <div class="search-row">
+      <label for="q" class="ctl-label">Search</label>
+      <input id="q" name="q" type="search" placeholder="Try BGP, backups, MFA, Log4j…" autocomplete="off" />
+    </div>
+    <div class="filter-grid">
+      {filters.map((f) => (
+        <div class="ctl">
+          <label for={`f-${f.id}`} class="ctl-label">{f.label}</label>
+          <select id={`f-${f.id}`} name={f.id}>
+            <option value="">Any</option>
+            {f.options.map(([v, l]) => <option value={v}>{l}</option>)}
+          </select>
+        </div>
+      ))}
+    </div>
+    <div class="controls-foot">
+      <p class="count" aria-live="polite"><span id="count">{all.length}</span> of {all.length} incidents</p>
+      <button type="reset" class="clear" id="clear">Clear filters</button>
+    </div>
+  </form>
+
+  <p class="empty window" id="empty" hidden>
+    No incidents match these filters. <button type="button" class="linklike" id="clear2">Clear filters</button> to see the whole timeline.
+  </p>
+
+  <ol class="timeline" id="timeline">
+    {years.map((y) => (
+      <li class="year" data-year={y}>
+        <h2 class="year-label">{y}</h2>
+        <ol class="year-items">
+          {byYear.get(y)!.map((e) => {
+            const d = e.data;
+            return (
+              <li
+                class={`item t-${d.type}`}
+                data-id={e.id}
+                data-type={d.type}
+                data-cause={JSON.stringify(d.root_causes)}
+                data-company={JSON.stringify(d.companies)}
+                data-tech={JSON.stringify(d.technologies)}
+                data-difficulty={d.difficulty}
+                data-era={eraOf(d.date).id}
+                data-text={[d.title, d.tagline, ...d.companies, ...d.technologies, ...d.root_causes].join(' ').toLowerCase()}
+              >
+                <span class={`node sev-${d.severity}`} aria-hidden="true"></span>
+                <a class="item-link" href={`/incidents/${e.id}/`}>
+                  <span class="item-title">{d.title}</span>
+                  <span class="item-tag">{d.tagline}</span>
+                  <span class="item-meta">
+                    <TypeBadge type={d.type} />
+                    <span>{formatDate(d.date, d.date_precision)}</span>
+                    <span>{d.difficulty}</span>
+                  </span>
+                </a>
+              </li>
+            );
+          })}
+        </ol>
+      </li>
+    ))}
+  </ol>
+</Base>
+
+<style>
+  .explore-head { margin: 8px 0 24px; }
+  .lead { font-size: var(--t-2); max-width: 46ch; line-height: 1.4; }
+
+  .controls { margin-bottom: 36px; }
+  .ctl-label { display: block; font-family: var(--font-pixel); font-size: var(--t-0); color: var(--ink-soft); margin-bottom: 4px; }
+  input[type='search'], select {
+    width: 100%;
+    font: inherit;
+    font-size: 16px; /* avoids zoom on iOS */
+    color: var(--ink);
+    background: rgba(0, 0, 0, 0.32);
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-radius: 4px;
+    padding: 8px 10px;
+  }
+  input[type='search']:focus, select:focus { border-color: var(--gold); outline: none; }
+  select option { background: #151a63; }
+  .search-row { margin-bottom: 14px; }
+  .filter-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); }
+  .controls-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+  .count { margin: 0; font-family: var(--font-pixel); color: var(--ink-soft); }
+  .clear, .linklike {
+    font: inherit; font-family: var(--font-pixel); color: var(--gold); background: none; border: 0; padding: 0;
+    text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+  }
+  .empty { text-align: left; }
+
+  /* Timeline: a vertical "path" with year signposts */
+  .timeline, .year-items { list-style: none; margin: 0; padding: 0; }
+  .timeline { position: relative; padding-left: 0; }
+  .year { display: grid; grid-template-columns: 76px 1fr; gap: 0 18px; position: relative; }
+  .year::before {
+    /* the path */
+    content: ''; position: absolute; left: 96px; top: 0; bottom: 0; width: 4px;
+    background: repeating-linear-gradient(to bottom, var(--ink-faint) 0 8px, transparent 8px 14px);
+    opacity: 0.5;
+  }
+  .year-label {
+    font-size: var(--t-2); color: var(--gold); margin: 14px 0 0; text-align: right;
+    position: sticky; top: 8px; align-self: start;
+  }
+  .year-items { padding: 6px 0 18px; }
+  .item { display: grid; grid-template-columns: 32px 1fr; align-items: start; gap: 14px; padding: 8px 0; }
+  .node {
+    justify-self: center; margin-top: 10px; position: relative; z-index: 1;
+    background: var(--type); border: 3px solid var(--frame); box-shadow: 0 0 0 2px var(--win-edge);
+  }
+  .sev-1 { width: 12px; height: 12px; } .sev-2 { width: 15px; height: 15px; } .sev-3 { width: 18px; height: 18px; }
+  .sev-4 { width: 22px; height: 22px; } .sev-5 { width: 26px; height: 26px; }
+  .item-link {
+    display: grid; gap: 4px; text-decoration: none; color: var(--ink);
+    padding: 10px 14px; border-radius: 6px; border: 2px solid transparent;
+  }
+  .item-link:hover { background: rgba(45, 54, 168, 0.45); border-color: rgba(255,255,255,.25); color: var(--ink); }
+  .item-link:hover .item-title { text-decoration: underline; text-decoration-color: var(--type); }
+  .item-title { font-family: var(--font-pixel); font-size: var(--t-2); line-height: 1.2; }
+  .item-tag { color: var(--ink-soft); max-width: 62ch; }
+  .item-meta { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: var(--t-0); color: var(--ink-faint); margin-top: 2px; }
+
+  @media (max-width: 600px) {
+    .year { grid-template-columns: 1fr; }
+    .year::before { left: 14px; }
+    .year-label { text-align: left; position: static; padding-left: 40px; }
+  }
+</style>
+
+<script>
+  type Filters = Record<string, string>;
+  const form = document.getElementById('controls') as HTMLFormElement;
+  const q = document.getElementById('q') as HTMLInputElement;
+  const items = [...document.querySelectorAll<HTMLElement>('.timeline .item')];
+  const years = [...document.querySelectorAll<HTMLElement>('.timeline .year')];
+  const countEl = document.getElementById('count')!;
+  const empty = document.getElementById('empty')!;
+  const selects = [...form.querySelectorAll<HTMLSelectElement>('select')];
+
+  // Full-text search: Pagefind after a production build; plain substring match otherwise (dev).
+  let pagefind: any = null;
+  let searchHits: Set<string> | null = null;
+  const pagefindUrl = '/pagefind/pagefind.js';
+  import(/* @vite-ignore */ pagefindUrl).then((m) => { pagefind = m; pagefind.init?.(); if (q.value) runSearch(); }).catch(() => {});
+
+  const listMatch = (el: HTMLElement, key: string, val: string) => {
+    try { return (JSON.parse(el.dataset[key] || '[]') as string[]).includes(val); } catch { return false; }
+  };
+
+  function current(): Filters {
+    const f: Filters = {};
+    selects.forEach((s) => { if (s.value) f[s.name] = s.value; });
+    return f;
+  }
+
+  function apply() {
+    const f = current();
+    const text = q.value.trim().toLowerCase();
+    let shown = 0;
+    for (const el of items) {
+      let ok =
+        (!f.type || el.dataset.type === f.type) &&
+        (!f.difficulty || el.dataset.difficulty === f.difficulty) &&
+        (!f.era || el.dataset.era === f.era) &&
+        (!f.cause || listMatch(el, 'cause', f.cause)) &&
+        (!f.company || listMatch(el, 'company', f.company)) &&
+        (!f.tech || listMatch(el, 'tech', f.tech));
+      if (ok && text) ok = searchHits ? searchHits.has(el.dataset.id!) : (el.dataset.text || '').includes(text);
+      el.hidden = !ok;
+      if (ok) shown++;
+    }
+    years.forEach((y) => (y.hidden = !y.querySelector('.item:not([hidden])')));
+    countEl.textContent = String(shown);
+    empty.hidden = shown !== 0;
+    // Keep the URL shareable.
+    const params = new URLSearchParams(f);
+    if (q.value.trim()) params.set('q', q.value.trim());
+    const qs = params.toString();
+    history.replaceState(null, '', qs ? `?${qs}` : location.pathname);
+  }
+
+  let timer: number | undefined;
+  async function runSearch() {
+    const text = q.value.trim();
+    if (!text) { searchHits = null; apply(); return; }
+    if (!pagefind) { searchHits = null; apply(); return; }
+    const res = await pagefind.search(text);
+    const data = await Promise.all(res.results.slice(0, 200).map((r: any) => r.data()));
+    searchHits = new Set(data.map((d: any) => (d.url.match(/\/incidents\/([^/]+)/) || [])[1]).filter(Boolean));
+    apply();
+  }
+
+  // Restore from URL.
+  const params = new URLSearchParams(location.search);
+  selects.forEach((s) => { const v = params.get(s.name); if (v && [...s.options].some((o) => o.value === v)) s.value = v; });
+  q.value = params.get('q') || '';
+
+  selects.forEach((s) => s.addEventListener('change', apply));
+  q.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(runSearch, 180); });
+  const clear = () => { form.reset(); searchHits = null; apply(); };
+  form.addEventListener('reset', () => setTimeout(() => { searchHits = null; apply(); }));
+  document.getElementById('clear2')!.addEventListener('click', clear);
+
+  apply();
+  if (q.value) runSearch();
+</script>

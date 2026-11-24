@@ -1,0 +1,310 @@
+---
+import Base from '../../layouts/Base.astro';
+import TypeBadge from '../../components/TypeBadge.astro';
+import Severity from '../../components/Severity.astro';
+import IncidentCard from '../../components/IncidentCard.astro';
+import { getIncidents, md, formatDate, minutes, related, type IncidentEntry } from '../../lib/incidents.ts';
+
+export async function getStaticPaths() {
+  const all = await getIncidents();
+  return all.map((entry) => ({ params: { id: entry.id }, props: { entry, all } }));
+}
+
+interface Props { entry: IncidentEntry; all: IncidentEntry[] }
+const { entry, all } = Astro.props;
+const d = entry.data;
+const rel = related(entry, all);
+
+const depths = [
+  { id: 'quick', label: 'Quick', time: '1 min', body: d.depth_quick },
+  { id: 'engineer', label: 'Engineer', time: `${minutes(d.depth_engineer)} min`, body: d.depth_engineer },
+  { id: 'deep', label: 'Deep dive', time: `${minutes(d.depth_deep)} min`, body: d.depth_deep },
+];
+
+const linkOrder = { postmortem: 0, report: 1, advisory: 2, article: 3, video: 4 } as const;
+const links = [...d.sources, ...d.go_deeper].sort((a, b) => linkOrder[a.type] - linkOrder[b.type]);
+const linkLabel = { postmortem: 'Official postmortem', report: 'Official report', advisory: 'Advisory', article: 'Article', video: 'Video' } as const;
+
+const sections = [
+  ['story', 'The story'],
+  ['replay', 'Failure replay'],
+  ['impact', 'Impact'],
+  ['lessons', 'Lessons'],
+  ['quiz', 'Quiz'],
+  ['interview', 'Interview prep'],
+  ['deeper', 'Go deeper'],
+];
+---
+<Base title={d.title} description={d.tagline} type="article">
+  <article class={`incident t-${d.type}`} data-pagefind-body>
+    <header class="window incident-head">
+      <div class="head-row">
+        <TypeBadge type={d.type} />
+        <span class="head-date" data-pagefind-meta="date">{formatDate(d.date, d.date_precision)}</span>
+      </div>
+      <h1 data-pagefind-meta="title">{d.title}</h1>
+      <p class="tagline">{d.tagline}</p>
+      <dl class="facts">
+        <div><dt>Severity</dt><dd><Severity value={d.severity} type={d.type} /></dd></div>
+        <div><dt>Difficulty</dt><dd data-pagefind-filter="difficulty">{d.difficulty}</dd></div>
+        <div><dt>Companies</dt><dd>{d.companies.join(', ')}</dd></div>
+        <div><dt>Tech</dt><dd>{d.technologies.join(', ')}</dd></div>
+        <div><dt>Root cause</dt><dd>{d.root_causes.join(', ')}</dd></div>
+      </dl>
+      <span hidden data-pagefind-filter="type">{d.type}</span>
+    </header>
+
+    <div class="incident-grid">
+      <nav class="quest-log" aria-label="On this page" data-pagefind-ignore>
+        <div class="window">
+          <p class="window-title">Quest log</p>
+          <ul>
+            {sections.map(([id, label]) => <li><a href={`#${id}`}>{label}</a></li>)}
+          </ul>
+        </div>
+      </nav>
+
+      <div class="incident-body">
+        <section id="story" class="window" aria-labelledby="story-h">
+          <h2 id="story-h" class="window-title">The story</h2>
+          <div class="depth-menu" role="tablist" aria-label="Reading depth" data-pagefind-ignore hidden>
+            {depths.map((dp, i) => (
+              <button role="tab" id={`tab-${dp.id}`} aria-controls={`panel-${dp.id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-depth={dp.id}>
+                <span class="tab-cursor" aria-hidden="true">▶</span>
+                <span class="tab-label">{dp.label}</span>
+                <span class="tab-time">{dp.time}</span>
+              </button>
+            ))}
+          </div>
+          {depths.map((dp) => (
+            <div class="depth-panel prose" id={`panel-${dp.id}`} role="tabpanel" aria-labelledby={`tab-${dp.id}`} data-depth={dp.id}>
+              <h3 class="depth-fallback-title">{dp.label} <span class="muted">({dp.time})</span></h3>
+              <Fragment set:html={md(dp.body)} />
+            </div>
+          ))}
+        </section>
+
+        <section id="replay" class="window" aria-labelledby="replay-h">
+          <h2 id="replay-h" class="window-title">Failure replay</h2>
+          <p class="muted replay-note" data-pagefind-ignore>
+            Step by step, what broke and what it hit next.{' '}
+            <span class="replay-quick-note" hidden>Showing the key steps. Switch to Engineer or Deep dive for every step.</span>
+          </p>
+          <ol class="replay">
+            {d.replay_steps.map((s) => (
+              <li class={`step s-${s.state}`} data-quick={s.quick ? 'true' : 'false'}>
+                <div class="step-time">{s.time}</div>
+                <div class="step-body">
+                  <div class="step-head">
+                    <span class="step-component">{s.component}</span>
+                    <span class="state">{s.state}</span>
+                  </div>
+                  <p>{s.caption}</p>
+                  {s.connections.length > 0 && <p class="step-arrows">Affects: {s.connections.join(', ')}</p>}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section id="impact" class="window" aria-labelledby="impact-h">
+          <h2 id="impact-h" class="window-title">Impact</h2>
+          <dl class="impact">
+            <div><dt>Who was affected</dt><dd>{d.impact.affected}</dd></div>
+            <div><dt>How long</dt><dd>{d.impact.duration}</dd></div>
+            <div><dt>Cost</dt><dd>{d.impact.cost}</dd></div>
+          </dl>
+        </section>
+
+        <section id="lessons" class="window" aria-labelledby="lessons-h">
+          <h2 id="lessons-h" class="window-title">Lessons</h2>
+          <ul class="lessons">
+            {d.lessons.map((l) => <li>{l}</li>)}
+          </ul>
+        </section>
+
+        <section id="quiz" class="window" aria-labelledby="quiz-h" data-pagefind-ignore>
+          <h2 id="quiz-h" class="window-title">Quiz</h2>
+          <ol class="quiz">
+            {d.quiz.map((q) => (
+              <li>
+                <p class="q">{q.question}</p>
+                <ul class="options">
+                  {q.options.map((o, i) => <li class={i === q.answer ? 'is-answer' : ''}>{o}</li>)}
+                </ul>
+                <details>
+                  <summary>Check answer</summary>
+                  <p><strong>{q.options[q.answer]}</strong>. {q.explanation}</p>
+                </details>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section id="interview" class="window" aria-labelledby="interview-h">
+          <h2 id="interview-h" class="window-title">Interview prep</h2>
+          <p class="muted">Try answering out loud before you open the model answer.</p>
+          <ol class="interview">
+            {d.interview_questions.map((q) => (
+              <li>
+                <span class="qtype">{q.type}</span>
+                <p class="q">{q.question}</p>
+                <details>
+                  <summary>Show model answer</summary>
+                  <div class="prose"><Fragment set:html={md(q.model_answer)} /></div>
+                  <p class="kp-title">A strong answer hits:</p>
+                  <ul class="kp">{q.key_points.map((k) => <li>{k}</li>)}</ul>
+                </details>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section id="deeper" class="window" aria-labelledby="deeper-h" data-pagefind-ignore>
+          <h2 id="deeper-h" class="window-title">Go deeper</h2>
+          <ul class="links">
+            {links.map((l) => (
+              <li>
+                <span class="link-type">{linkLabel[l.type]}</span>
+                <a href={l.url} rel="noopener" target="_blank">{l.title}</a>
+                <span class="muted link-src">{l.source}, link checked {l.checked}</span>
+              </li>
+            ))}
+          </ul>
+          {rel.length > 0 && (
+            <>
+              <h3 class="related-title">Related incidents</h3>
+              <div class="cards related">{rel.map((r) => <IncidentCard entry={r} />)}</div>
+            </>
+          )}
+        </section>
+      </div>
+    </div>
+  </article>
+</Base>
+
+<style>
+  .incident-head { margin-top: 8px; border-top: 8px solid var(--type); }
+  .head-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .head-date { font-family: var(--font-pixel); color: var(--ink-soft); }
+  .tagline { font-size: var(--t-2); color: var(--ink-soft); max-width: 46ch; line-height: 1.4; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px 24px; margin: 18px 0 0; }
+  .facts dt { font-family: var(--font-pixel); font-size: var(--t-0); color: var(--ink-faint); }
+  .facts dd { margin: 2px 0 0; font-size: var(--t-0); text-transform: none; }
+
+  .incident-grid { display: grid; gap: 28px; margin-top: 28px; }
+  .quest-log ul { list-style: none; margin: 0; padding: 0; font-family: var(--font-pixel); }
+  .quest-log li a { display: block; padding: 3px 0 3px 20px; color: var(--ink-soft); text-decoration: none; position: relative; }
+  .quest-log li a:hover, .quest-log li a:focus-visible { color: var(--ink); }
+  .quest-log li a:hover::before, .quest-log li a:focus-visible::before { content: '▶'; position: absolute; left: 0; font-size: .7em; top: .55em; color: var(--gold); }
+  .incident-body > .window + .window { margin-top: 28px; }
+  @media (max-width: 959px) { .quest-log { display: none; } }
+  @media (min-width: 960px) {
+    .incident-grid { grid-template-columns: 200px minmax(0, 1fr); align-items: start; }
+    .quest-log { position: sticky; top: 20px; }
+  }
+  section[id] { scroll-margin-top: 16px; }
+
+  /* Depth menu */
+  .depth-menu { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+  .depth-menu button {
+    font-family: var(--font-pixel); font-size: var(--t-1); color: var(--ink-soft);
+    background: rgba(0,0,0,.22); border: 2px solid transparent; border-radius: 4px;
+    padding: 8px 12px 8px 10px; display: inline-flex; align-items: baseline; gap: 8px; cursor: pointer;
+  }
+  .depth-menu button:hover { color: var(--ink); }
+  .depth-menu button[aria-selected='true'] { color: var(--ink); border-color: var(--frame); background: rgba(0,0,0,.35); }
+  .tab-cursor { visibility: hidden; color: var(--gold); font-size: .75em; }
+  .depth-menu button[aria-selected='true'] .tab-cursor { visibility: visible; animation: blink 1s steps(1) infinite; }
+  @media (prefers-reduced-motion: reduce) { .depth-menu button[aria-selected='true'] .tab-cursor { animation: none; } }
+  .tab-time { font-size: var(--t-0); color: var(--ink-faint); }
+  :global(.js) .depth-fallback-title { display: none; }
+  .depth-panel + .depth-panel { margin-top: 28px; }
+  :global(.js) .depth-panel + .depth-panel { margin-top: 0; }
+
+  /* Replay list */
+  .replay { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+  .step { display: grid; grid-template-columns: 84px 1fr; gap: 14px; padding: 12px 0; border-top: 2px dashed rgba(255,255,255,.14); }
+  .step:first-child { border-top: 0; }
+  .step-time { font-family: var(--font-pixel); font-size: var(--t-0); color: var(--ink-faint); padding-top: 3px; }
+  .step-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
+  .step-component { font-family: var(--font-pixel); font-size: var(--t-1); }
+  .state { font-family: var(--font-pixel); font-size: var(--t-0); padding: 0 6px; border-radius: 3px; color: #10123a; background: var(--st); }
+  .step p { margin: 0; }
+  .step-arrows { font-size: var(--t-0); color: var(--ink-faint); margin-top: 4px !important; }
+  .s-healthy { --st: var(--s-healthy); } .s-degraded { --st: var(--s-degraded); } .s-failing { --st: var(--s-failing); }
+  .s-down { --st: var(--s-down); } .s-compromised { --st: var(--s-compromised); } .s-recovering { --st: var(--s-recovering); }
+  @media (max-width: 520px) { .step { grid-template-columns: 1fr; gap: 4px; } }
+
+  .impact { margin: 0; display: grid; gap: 14px; }
+  .impact dt { font-family: var(--font-pixel); color: var(--gold); }
+  .impact dd { margin: 2px 0 0; max-width: var(--measure); }
+
+  .lessons { margin: 0; padding-left: 1.2em; max-width: var(--measure); }
+  .lessons li { margin-bottom: .5em; }
+  .lessons li::marker { content: '★ '; color: var(--gold); }
+
+  .quiz, .interview { margin: 0; padding-left: 1.4em; max-width: var(--measure); }
+  .quiz > li, .interview > li { margin-bottom: 26px; }
+  .quiz > li::marker, .interview > li::marker { font-family: var(--font-pixel); color: var(--gold); }
+  .q { font-weight: 700; margin-bottom: 8px; }
+  .options { list-style: none; padding: 0; margin: 0 0 10px; }
+  .options li { padding: 6px 10px; margin-bottom: 6px; background: rgba(0,0,0,.22); border-radius: 4px; }
+  .options li::before { content: '▷ '; color: var(--ink-faint); }
+  details summary { cursor: pointer; font-family: var(--font-pixel); color: var(--gold); }
+  details[open] summary { margin-bottom: 8px; }
+  .quiz li:has(details[open]) .options .is-answer { outline: 2px solid var(--s-healthy); }
+  .qtype { font-family: var(--font-pixel); font-size: var(--t-0); color: var(--ink-faint); }
+  .kp-title { font-family: var(--font-pixel); margin: 12px 0 4px; }
+  .kp { margin: 0; padding-left: 1.2em; }
+  .kp li::marker { content: '✓ '; color: var(--s-healthy); }
+
+  .links { list-style: none; margin: 0; padding: 0; }
+  .links li { display: grid; gap: 2px; padding: 10px 0; border-top: 2px dashed rgba(255,255,255,.14); }
+  .links li:first-child { border-top: 0; }
+  .link-type { font-family: var(--font-pixel); font-size: var(--t-0); color: var(--ink-faint); }
+  .link-src { font-size: var(--t-0); }
+  .related-title { margin-top: 28px; }
+  .related { margin-top: 14px; }
+</style>
+
+<script>
+  const menu = document.querySelector<HTMLElement>('.depth-menu');
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>('.depth-menu [role="tab"]')];
+  const panels = [...document.querySelectorAll<HTMLElement>('.depth-panel')];
+  const steps = [...document.querySelectorAll<HTMLElement>('.replay .step')];
+  const quickNote = document.querySelector<HTMLElement>('.replay-quick-note');
+  const KEY = 'faultline:depth';
+
+  function select(depth: string, focus = false) {
+    tabs.forEach((t) => {
+      const on = t.dataset.depth === depth;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      if (on && focus) t.focus();
+    });
+    panels.forEach((p) => (p.hidden = p.dataset.depth !== depth));
+    // Quick depth shows only the key replay steps.
+    steps.forEach((s) => (s.hidden = depth === 'quick' && s.dataset.quick !== 'true'));
+    if (quickNote) quickNote.hidden = depth !== 'quick';
+    try { localStorage.setItem(KEY, depth); } catch {}
+  }
+
+  if (menu && tabs.length) {
+    menu.hidden = false;
+    let start = 'quick';
+    try { start = localStorage.getItem(KEY) || 'quick'; } catch {}
+    if (!tabs.some((t) => t.dataset.depth === start)) start = 'quick';
+    select(start);
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => select(t.dataset.depth!));
+      t.addEventListener('keydown', (e) => {
+        const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!dir) return;
+        e.preventDefault();
+        const next = tabs[(i + dir + tabs.length) % tabs.length];
+        select(next.dataset.depth!, true);
+      });
+    });
+  }
+</script>

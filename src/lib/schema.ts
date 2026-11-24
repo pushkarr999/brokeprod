@@ -11,7 +11,7 @@ const dateString = (re: RegExp) =>
 
 const link = z.object({
   title: nonEmpty,
-  url: z.string().url(),
+  url: z.url({ protocol: /^https?$/ }),
   type: z.enum(LINK_TYPES),
   source: nonEmpty, // publication / site name
   checked: dateString(isoDay), // date the URL last returned HTTP 200

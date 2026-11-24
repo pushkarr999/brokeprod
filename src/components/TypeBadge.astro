@@ -1,0 +1,7 @@
+---
+import { TYPE_META, type IncidentType } from '../lib/taxonomy.ts';
+interface Props { type: IncidentType }
+const { type } = Astro.props;
+const meta = TYPE_META[type];
+---
+<span class={`badge t-${type}`}><span aria-hidden="true">{meta.glyph}</span>{meta.label}</span>

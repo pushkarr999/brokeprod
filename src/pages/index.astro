@@ -1,0 +1,122 @@
+---
+import Base from '../layouts/Base.astro';
+import IncidentCard from '../components/IncidentCard.astro';
+import { getIncidents, TYPE_META } from '../lib/incidents.ts';
+import { INCIDENT_TYPES } from '../lib/taxonomy.ts';
+
+const all = await getIncidents();
+const diffRank = { beginner: 0, intermediate: 1, advanced: 2 } as const;
+
+// Each incident type is a "world"; its incidents are levels in suggested order (easiest first).
+const worlds = INCIDENT_TYPES.map((type, i) => {
+  const levels = all
+    .filter((e) => e.data.type === type)
+    .sort((a, b) => diffRank[a.data.difficulty] - diffRank[b.data.difficulty] || a.data.date.localeCompare(b.data.date));
+  return { type, n: i + 1, meta: TYPE_META[type], levels };
+});
+
+const newest = [...all].sort((a, b) => b.data.date.localeCompare(a.data.date)).slice(0, 6);
+// Featured classic: the oldest severe incident in the archive.
+const classic = all.find((e) => e.data.severity >= 4) ?? all[0];
+const firstYear = all[0]?.data.date.slice(0, 4);
+---
+<Base title="Fault Line" description="Learn from real tech outages, breaches and exploits. Each incident is explained at three depths, replayed step by step, and turned into interview practice.">
+  <section class="hero">
+    <h1>Learn from the internet's worst days</h1>
+    <p class="hero-sub">
+      Real outages, breaches and exploits from {firstYear} to today. Read each one in a minute or go deep, replay how it
+      broke, then practise the interview questions it teaches.
+    </p>
+    <div class="hero-cta">
+      {classic && <a class="btn" href={`/incidents/${classic.id}/`}>Start with a classic</a>}
+      <a class="hero-link" href="/explore/">Browse the timeline</a>
+    </div>
+  </section>
+
+  <section class="overworld" aria-labelledby="map-h">
+    <h2 id="map-h" class="visually-hidden">World map</h2>
+    <div class="worlds">
+      {worlds.map((w) => (
+        <div class={`window world t-${w.type}`}>
+          <div class="world-head">
+            <span class="world-n">World {w.n}</span>
+            <h3 class="world-name"><span aria-hidden="true">{w.meta.glyph}</span> {w.meta.region}</h3>
+          </div>
+          {w.levels.length > 0 ? (
+            <>
+              <p class="world-sub">{w.levels.length} {w.levels.length === 1 ? 'incident' : 'incidents'}, easiest first</p>
+              <ol class="levels">
+                {w.levels.map((e, i) => (
+                  <li>
+                    <a class={`level d-${e.data.difficulty}`} href={`/incidents/${e.id}/`} title={`${e.data.title} (${e.data.difficulty})`}>
+                      <span aria-hidden="true">{i + 1}</span>
+                      <span class="visually-hidden">{e.data.title}, {e.data.difficulty}</span>
+                    </a>
+                  </li>
+                ))}
+              </ol>
+              <a class="world-start" href={`/incidents/${w.levels[0].id}/`}>
+                <span class="cursor" aria-hidden="true">▶</span> Start: {w.levels[0].data.title}
+              </a>
+            </>
+          ) : (
+            <p class="world-sub">New incidents for this world are on the way.</p>
+          )}
+        </div>
+      ))}
+    </div>
+    <p class="legend muted">
+      Tiles get darker as levels get harder. Nothing is locked: jump in anywhere.
+    </p>
+  </section>
+
+  {classic && (
+    <section class="section" aria-labelledby="classic-h">
+      <div class="section-head"><h2 id="classic-h">Featured classic</h2></div>
+      <div class="classic"><IncidentCard entry={classic} /></div>
+    </section>
+  )}
+
+  <section class="section" aria-labelledby="new-h">
+    <div class="section-head">
+      <h2 id="new-h">Most recent incidents</h2>
+      <a href="/explore/">See all {all.length}</a>
+    </div>
+    <div class="cards">{newest.map((e) => <IncidentCard entry={e} />)}</div>
+  </section>
+</Base>
+
+<style>
+  .hero { padding: 40px 0 36px; max-width: 760px; }
+  .hero h1 { font-size: clamp(2.2rem, 7vw, 4.2rem); line-height: 1.02; margin-bottom: 18px; text-shadow: 4px 4px 0 var(--win-edge); }
+  .hero-sub { font-size: var(--t-2); line-height: 1.45; color: var(--ink-soft); max-width: 40ch; }
+  .hero-cta { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; margin-top: 26px; }
+  .hero-link { font-family: var(--font-pixel); font-size: var(--t-1); }
+
+  .worlds { display: grid; gap: 28px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); }
+  .world { border-top: 8px solid var(--type); display: flex; flex-direction: column; gap: 12px; }
+  .world-head { display: grid; gap: 2px; }
+  .world-n { font-family: var(--font-pixel); font-size: var(--t-0); color: var(--type); }
+  .world-name { font-size: var(--t-3); margin: 0; }
+  .world-sub { margin: 0; color: var(--ink-soft); font-size: var(--t-0); }
+
+  .levels { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .level {
+    display: grid; place-items: center;
+    width: 40px; height: 40px;
+    font-family: var(--font-pixel); font-size: var(--t-1); text-decoration: none;
+    color: #10123a;
+    border: 3px solid var(--frame);
+    box-shadow: 0 0 0 2px var(--win-edge), inset -4px -4px 0 rgba(0,0,0,.28), inset 4px 4px 0 rgba(255,255,255,.35);
+  }
+  .level.d-beginner { background: var(--type); }
+  .level.d-intermediate { background: color-mix(in srgb, var(--type) 70%, #10123a); }
+  .level.d-advanced { background: color-mix(in srgb, var(--type) 45%, #10123a); color: var(--ink); }
+  .level:hover { transform: translateY(-3px); color: #10123a; background: #fff; }
+  @media (prefers-reduced-motion: reduce) { .level:hover { transform: none; } }
+  .world-start { font-family: var(--font-pixel); color: var(--ink); text-decoration: none; margin-top: auto; }
+  .world-start:hover { color: var(--gold); }
+  .legend { margin-top: 18px; font-size: var(--t-0); }
+
+  .classic { max-width: 560px; }
+</style>
