@@ -1,0 +1,192 @@
+id: stuxnet-2010
+title: Stuxnet
+tagline: A worm crossed air gaps on USB drives and sabotaged centrifuge controllers while showing operators normal readings.
+date: 2010-06
+date_precision: month
+type: attack
+companies: [Siemens, VirusBlokAda, Microsoft]
+technologies: [SCADA, PLCs, Siemens Step 7, Windows, USB, Rootkits]
+root_causes: [unpatched flaw, insecure defaults, stolen credentials]
+severity: 5
+difficulty: advanced
+depth_quick: |
+  In June 2010, a small Belarusian antivirus company found a very unusual piece of malware. It became known as **Stuxnet**, and it was the first malware discovered that **secretly spied on and sabotaged industrial machinery**.
+
+  Stuxnet spread through Windows computers, often on **USB drives**, which let it reach computers that weren't connected to the internet (an *air gap*). It looked for one specific setup: Siemens software controlling particular **motor drives** spinning at very high speeds, which matches **uranium enrichment centrifuges**. When it found that, it changed the motors' speeds to damage them, while **showing operators normal readings**.
+
+  Most of the infected computers were in Iran. News reports later said the US and Israel built it, which neither country has openly admitted.
+
+  **The lesson:** air gaps aren't a guarantee, and attacks on industrial systems can cause real physical damage.
+depth_engineer: |
+  **Three layers (Wikipedia):** a Windows worm, a link-file component that auto-runs copies, and a **rootkit** to hide files and processes. Plus a payload for **Siemens Step 7** and **S7 PLCs** (programmable logic controllers).
+
+  **Getting in and spreading:**
+  - Introduced via **infected USB drives** using Windows shortcut (LNK) files, which crosses air gaps.
+  - **Four zero-day** Windows exploits, plus other known flaws (including one used by Conficker), and peer-to-peer RPC to update copies on private networks.
+  - Drivers **signed with private keys stolen from two companies, JMicron and Realtek**, so Windows installed its kernel rootkit without warnings.
+
+  **Very targeted payload.** It spread widely but stayed **dormant** unless it found Step 7 controlling an S7-300 PLC attached to **variable-frequency drives from two vendors** (Vacon in Finland and Fararo Paya in Iran), running at **807–1,210 Hz**, a range typical of gas centrifuges.
+
+  **Sabotage.** It infected Step 7 project files and subverted the `s7otbxdx.dll` communication library to intercept traffic to the PLC. It injected code into the PLC (memory block DB890) that periodically changed motor frequency to **1,410 Hz, then 2 Hz, then 1,064 Hz**. A **PLC rootkit**, the first documented, hid the changes, and a **man-in-the-middle** faked sensor signals so safety systems wouldn't trigger.
+
+  **Interview takeaway:** defence in depth for operational technology means controlling removable media, application allow-listing, monitoring PLC logic changes, and never fully trusting what the HMI shows.
+depth_deep: |
+  ### Timeline (Wikipedia)
+
+  - **Since at least 2005:** thought to be in development.
+  - **2009:** first installed on a computer at Iran's Natanz nuclear facility.
+  - **17 June 2010:** uncovered by Sergey Ulasen of Belarusian antivirus firm VirusBlokAda (originally named "Rootkit.Tmphider").
+  - **15 July 2010:** Brian Krebs's blog post becomes the first widely read report.
+  - **August 2010:** Symantec notes 60% of infected computers worldwide are in Iran.
+  - **September 2010:** Ralph Langner, who identified the PLC infection, links it to Iranian nuclear facilities.
+  - **23 November 2010:** uranium enrichment at Natanz is reported to have ceased several times.
+  - **1 June 2012:** the New York Times reports Stuxnet was part of a US–Israeli operation called **Operation Olympic Games**, devised under President George W. Bush and executed under President Obama.
+
+  ### Attribution
+
+  Neither the United States nor Israel has openly admitted responsibility. Kaspersky Lab said the attack could only have been conducted "with nation-state support." A White House official gave what Wikipedia calls "winking acknowledgement" in 2011.
+
+  ### Effects
+
+  Haaretz reported experts linked Stuxnet to a 30% drop in Natanz centrifuge operational capacity over the previous year. An ISIS (Institute for Science and International Security) report noted Iranian authorities tried to conceal the breakdown by installing new centrifuges on a large scale. Siemens said the worm caused no damage to its customers. Iran's programme used embargoed Siemens equipment procured secretly.
+
+  ### Cleanup
+
+  Siemens released a detection and removal tool, advised installing Microsoft security updates, prohibiting third-party USB drives, and upgrading passwords. Symantec warned that fixing Windows might not be enough: PLCs might need a full audit.
+
+  ### Why it changed security
+
+  It was described as the first discovered malware that spies on and subverts industrial systems, and the first with a **PLC rootkit**. It showed that malware could cause physical destruction and cross air gaps, and that its design "could be tailored as a platform for attacking" other industrial systems.
+replay_steps:
+  - order: 1
+    time: "2009"
+    component: Infected USB drive
+    component_kind: device
+    state: compromised
+    caption: Stuxnet arrives on a USB drive. A crafted shortcut file runs it on an air-gapped Windows machine.
+    connections: [Windows engineering PCs]
+    quick: true
+  - order: 2
+    time: Spread
+    component: Windows engineering PCs
+    component_kind: device
+    state: compromised
+    caption: Four zero-days and stolen-certificate-signed drivers let it spread and hide with a kernel rootkit.
+    connections: [Siemens Step 7]
+  - order: 3
+    time: Spread
+    component: Siemens Step 7
+    component_kind: code
+    state: compromised
+    caption: On machines with Step 7, it infects project files and hijacks the library used to talk to PLCs.
+    connections: [S7 PLC]
+  - order: 4
+    time: Targeting
+    component: S7 PLC
+    component_kind: device
+    state: compromised
+    caption: It only activates if the PLC drives specific frequency converters spinning motors at 807–1,210 Hz.
+    connections: [Centrifuges]
+  - order: 5
+    time: Sabotage
+    component: Centrifuges
+    component_kind: device
+    state: failing
+    caption: Injected PLC code periodically drives motors to 1,410 Hz, then 2 Hz, then 1,064 Hz, stressing the machines.
+    connections: [Operators' screens]
+    quick: true
+  - order: 6
+    time: Sabotage
+    component: Operators' screens
+    component_kind: server
+    state: compromised
+    caption: A PLC rootkit and faked sensor signals show normal operation, so alarms don't trigger.
+    connections: []
+    quick: true
+  - order: 7
+    time: Jun 17, 2010
+    component: VirusBlokAda
+    component_kind: user
+    state: recovering
+    caption: A Belarusian antivirus firm discovers it. Analysis by Symantec, Langner and others reveals the PLC payload.
+    connections: []
+    quick: true
+impact:
+  affected: Windows computers worldwide (60% of infections in Iran per Symantec, August 2010), with a payload aimed at Siemens S7 PLCs controlling centrifuges, believed to be at Natanz.
+  duration: Believed active from 2009; discovered June 2010; analysis and cleanup continued for months.
+  cost: not disclosed
+lessons:
+  - Air gaps can be crossed by removable media and supply chains; control USB use.
+  - Stolen code-signing keys let malware look trustworthy; protect signing keys.
+  - Industrial systems need integrity monitoring of controller logic, not just IT antivirus.
+  - Don't trust only the operator display; independent sensors and physical checks matter.
+  - Highly targeted malware can still spread widely as collateral.
+interview_questions:
+  - type: security
+    question: How did Stuxnet reach and sabotage systems that weren't connected to the internet?
+    model_answer: |
+      It entered via infected USB drives, using crafted shortcut files that executed code when viewed, so it crossed the air gap. Inside, it spread through Windows networks using zero-day exploits and RPC, and hid with a kernel rootkit whose drivers were signed with stolen certificates. On engineering machines running Siemens Step 7, it hijacked the PLC communication library and injected code into specific PLCs, changing motor frequencies to damage centrifuges. A PLC rootkit and faked sensor values hid the sabotage from operators.
+    key_points:
+      - USB and LNK to cross the air gap
+      - Zero-days, RPC spread, signed rootkit
+      - Step 7 library hijack and PLC code injection
+      - Hiding via PLC rootkit and fake sensor data
+  - type: system design
+    question: You're responsible for security at an industrial plant. What controls would make a Stuxnet-style attack much harder?
+    model_answer: |
+      Strict removable media policy (disable USB or use scanning kiosks), application allow-listing on engineering workstations, segmented OT networks with monitored conduits, and patching of Windows hosts where feasible. Code-signing trust should be limited and monitored. Monitor PLC logic: hash and compare controller programs and alert on changes. Add independent safety instrumentation and physical measurements that don't trust the same data path. Run incident drills for OT.
+    key_points:
+      - Removable media controls and allow-listing
+      - OT segmentation and monitoring
+      - PLC logic integrity checks
+      - Independent safety systems
+  - type: behavioural
+    question: Stuxnet spread far beyond its intended target. What does that teach about using offensive cyber tools?
+    model_answer: |
+      Self-spreading malware is hard to contain. Stuxnet was highly targeted in its payload but spread to many unrelated machines, and once discovered its techniques became public for others to study and reuse. Anyone building automated tools that act across many systems, even defensive ones, should assume they'll reach places they didn't intend, and build in strict scoping, kill switches and expiry.
+    key_points:
+      - Collateral spread is likely
+      - Discovery exposes the techniques
+      - Scoping, kill switches, expiry
+quiz:
+  - question: How did Stuxnet usually reach air-gapped computers?
+    options:
+      - Through satellite links
+      - On infected USB flash drives
+      - Through email attachments only
+      - By Wi-Fi from outside the building
+    answer: 1
+    explanation: It was typically introduced via infected USB drives, crossing the air gap.
+  - question: What made Stuxnet's drivers look trustworthy to Windows?
+    options:
+      - They were open source
+      - They were signed with private keys stolen from JMicron and Realtek
+      - They were installed by Microsoft Update
+      - They had no drivers
+    answer: 1
+    explanation: Stolen code-signing keys let its kernel rootkit install without warnings.
+  - question: How did Stuxnet avoid being noticed while damaging centrifuges?
+    options:
+      - It only ran at night
+      - A PLC rootkit and faked sensor signals showed normal operation to monitoring systems
+      - It turned off all screens
+      - It sent a fake email to operators
+    answer: 1
+    explanation: It masked the speed changes and spoofed sensor values so nothing looked wrong.
+  - question: Which company first discovered Stuxnet?
+    options:
+      - Microsoft
+      - Siemens
+      - VirusBlokAda, a Belarusian antivirus firm
+      - Google
+    answer: 2
+    explanation: Sergey Ulasen of VirusBlokAda uncovered it on 17 June 2010.
+go_deeper: []
+sources:
+  - title: Stuxnet
+    url: https://en.wikipedia.org/wiki/Stuxnet
+    type: article
+    source: Wikipedia
+    checked: 2026-11-25
+status: published
+reviewed_by_owner: false

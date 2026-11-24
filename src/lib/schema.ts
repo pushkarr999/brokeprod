@@ -4,6 +4,8 @@ import {
 } from './taxonomy.ts';
 
 const nonEmpty = z.string().trim().min(1);
+// Short labels like a year ("2016") or a quiz option ("97") may be parsed by YAML as numbers.
+const label = z.preprocess((v) => (typeof v === 'number' ? String(v) : v), nonEmpty);
 const isoDay = /^\d{4}-\d{2}-\d{2}$/;
 // YAML parsers may turn unquoted 2024-01-31 into a Date; normalise back to a string.
 const dateString = (re: RegExp) =>
@@ -19,7 +21,7 @@ const link = z.object({
 
 export const replayStep = z.object({
   order: z.number().int().min(1),
-  time: nonEmpty, // relative, e.g. "T+0", "T+12 min"
+  time: label, // relative, e.g. "T+0", "T+12 min"
   component: nonEmpty,
   component_kind: z.enum(COMPONENT_KINDS),
   state: z.enum(STATES),
@@ -66,7 +68,7 @@ export const incidentSchema = z
       .array(
         z.object({
           question: nonEmpty,
-          options: z.array(nonEmpty).min(3).max(5),
+          options: z.array(label).min(3).max(5),
           answer: z.number().int().min(0),
           explanation: nonEmpty,
         }),

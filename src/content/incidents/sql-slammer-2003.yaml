@@ -1,0 +1,200 @@
+id: sql-slammer-2003
+title: SQL Slammer
+tagline: A 376-byte worm in a single UDP packet infected most vulnerable servers in 10 minutes, exploiting a bug patched six months earlier.
+date: 2003-01-25
+date_precision: day
+type: attack
+companies: [Microsoft, Bank of America, KT]
+technologies: [Microsoft SQL Server, MSDE, UDP, Buffer overflow]
+root_causes: [unpatched flaw, memory safety]
+severity: 4
+difficulty: beginner
+depth_quick: |
+  Just before 05:30 UTC on Saturday 25 January 2003, a tiny worm called **SQL Slammer** (also called Sapphire) began spreading. It became the **fastest computer worm in history** at that point.
+
+  The whole worm was just **376 bytes** and fit in a **single network packet**. It attacked a bug in Microsoft SQL Server. Each infected server picked random internet addresses and fired copies at them as fast as it could. The number of infected machines **doubled every 8.5 seconds**, and over 90% of vulnerable machines were infected within **10 minutes**.
+
+  It didn't steal or destroy anything, but the flood of traffic overloaded networks. Bank of America ATMs stopped working, flights were cancelled, and much of South Korea's internet went down. Microsoft had released a patch **six months earlier**.
+
+  **The lesson:** unpatched internet-facing services are the easiest target, and automated attacks move faster than any human response.
+depth_engineer: |
+  **The vulnerability.** A buffer overflow in the **SQL Server Resolution Service** on **UDP port 1434**, in Microsoft SQL Server 2000 and MSDE 2000. Microsoft reported it on 24 July 2002 (**MS02-039**, CVE-2002-0649) with a patch. David Litchfield, who found the bug, had shown proof-of-concept code at Black Hat.
+
+  **Why it was so fast:**
+  - **UDP, one packet:** no handshake needed. The entire 376-byte worm fits in one datagram, so infected hosts just "fire and forget."
+  - **Random scanning:** each host picked random IPs and sent packets as fast as its bandwidth allowed. The worm hit a full scanning rate of **over 55 million scans per second** after about three minutes (CAIDA).
+  - **Doubling time 8.5 seconds**, about two orders of magnitude faster than Code Red (2001), which doubled about every 37 minutes.
+
+  **Memory-only.** It didn't write itself to disk; restarting SQL Server removed it, though machines were usually reinfected immediately.
+
+  **Collateral damage.** It carried no malicious payload, but bandwidth saturation and **router crashes** caused outages. CAIDA said at least **75,000 hosts** were infected, "perhaps considerably more."
+
+  **Interview takeaway:** patch latency is the real vulnerability. Don't expose database services to the internet, and filter unused ports at the network edge.
+depth_deep: |
+  ### Timeline
+
+  - **24 July 2002:** Microsoft reports the SQL Server vulnerability and releases a patch (MS02-039) (Wikipedia).
+  - **25 January 2003, slightly before 05:30 UTC:** Slammer begins infecting hosts (CAIDA).
+  - **First minute:** the infected population doubles every 8.5 (±1) seconds.
+  - **~3 minutes:** full scanning rate of over 55 million scans per second; growth then slows as networks saturate.
+  - **~10 minutes:** more than 90% of vulnerable hosts infected.
+  - **Following hours:** router crashes and congestion slow the internet; ISPs and organisations filter UDP 1434.
+
+  ### Impact (CAIDA, Wikipedia)
+
+  - At least **75,000** infected hosts.
+  - A majority of **Bank of America's 13,000 ATMs** couldn't process transactions.
+  - In South Korea, almost all customers of **KT**, one of the two largest ISPs, lost connectivity.
+  - Cancelled airline flights and interference with elections (CAIDA).
+  - Many unpatched installations were at Microsoft itself (Wikipedia).
+
+  ### Why routers fell over
+
+  Wikipedia explains some routers crashed under the traffic instead of dropping packets. Neighbouring routers then updated their routing tables to avoid them, and again when they came back, adding routing churn on top of the flood.
+
+  ### CAIDA's warning
+
+  > "If the worm had carried a malicious payload, had attacked a more widespread vulnerability, or had targeted a more popular service, the effects would likely have been far more severe."
+
+  ### What changed
+
+  Slammer became the textbook demonstration that a worm can outrun human response, making automated defences, port filtering and fast patch deployment essential.
+replay_steps:
+  - order: 1
+    time: Jul 2002
+    component: SQL Server patch
+    component_kind: code
+    state: healthy
+    caption: Microsoft patches a buffer overflow in SQL Server's UDP 1434 service. Many servers never install it.
+    connections: [Unpatched SQL servers]
+  - order: 2
+    time: Jan 25, ~05:30 UTC
+    component: Slammer worm
+    component_kind: attacker
+    state: compromised
+    caption: A single 376-byte UDP packet hits a vulnerable server and overflows its buffer. The worm runs in memory.
+    connections: [Unpatched SQL servers]
+    quick: true
+  - order: 3
+    time: First minute
+    component: Unpatched SQL servers
+    component_kind: database
+    state: compromised
+    caption: Each infected server fires packets at random IPs as fast as it can. Infections double every 8.5 seconds.
+    connections: [Internet links]
+    quick: true
+  - order: 4
+    time: ~3 minutes
+    component: Internet links
+    component_kind: network
+    state: failing
+    caption: Scanning reaches over 55 million probes per second. Links saturate and some routers crash.
+    connections: [Banks airlines and ISPs]
+  - order: 5
+    time: ~10 minutes
+    component: Unpatched SQL servers
+    component_kind: database
+    state: down
+    caption: Over 90% of vulnerable hosts are infected, at least 75,000 machines.
+    connections: []
+  - order: 6
+    time: Hours
+    component: Banks airlines and ISPs
+    component_kind: user
+    state: down
+    caption: Bank of America ATMs fail, flights are cancelled, and KT customers in Korea lose internet access.
+    connections: []
+    quick: true
+  - order: 7
+    time: Hours–days
+    component: Internet links
+    component_kind: network
+    state: recovering
+    caption: Networks block UDP 1434 and admins patch and restart SQL servers.
+    connections: []
+    quick: true
+impact:
+  affected: At least 75,000 SQL Server/MSDE hosts; collateral outages including Bank of America ATMs, KT's customers in South Korea, airline systems and wider internet slowdowns.
+  duration: Most vulnerable machines infected within 10 minutes on 25 January 2003; network disruption lasted hours.
+  cost: not disclosed
+lessons:
+  - Patches only help if applied; Slammer exploited a six-month-old fix.
+  - Don't expose database services directly to the internet.
+  - Filter unneeded ports at the network edge by default.
+  - Automated attacks outrun human response; defences must be automatic too.
+  - Network equipment should degrade gracefully under floods, not crash.
+interview_questions:
+  - type: security
+    question: Why did SQL Slammer spread roughly 100 times faster than Code Red?
+    model_answer: |
+      Slammer used UDP and fit entirely in one 376-byte packet, so infecting a host needed no connection setup. Infected machines just blasted packets at random addresses as fast as bandwidth allowed, reaching 55 million scans per second. Code Red used TCP, which needs handshakes, so each attempt was slower. Slammer doubled every 8.5 seconds compared with about 37 minutes for Code Red. Its speed was eventually limited by bandwidth, not by how long infections took.
+    key_points:
+      - UDP, single packet, no handshake
+      - Random scanning at line rate
+      - Bandwidth became the limit
+      - TCP worms are slower per attempt
+  - type: system design
+    question: Your company runs internet-facing services. What controls would have prevented Slammer from affecting you?
+    model_answer: |
+      Network exposure: database ports such as UDP 1434 should never be reachable from the internet, so default-deny at firewalls and segment database tiers. Patch management: track critical patches with SLAs, and inventory everything, including embedded MSDE instances people forget about. Monitoring: alert on unusual outbound traffic from servers. Resilience: rate limiting and router configurations that drop excess traffic instead of crashing.
+    key_points:
+      - Default-deny firewalls and segmentation
+      - Patch SLAs and complete asset inventory
+      - Outbound traffic monitoring
+      - Graceful network degradation
+  - type: behavioural
+    question: A patch for a critical vulnerability has been available for months but teams haven't applied it. How do you get it done?
+    model_answer: |
+      Make the risk concrete: Slammer hit organisations six months after the patch, including Microsoft. Find what's blocking teams (fear of breaking things, no maintenance window, unknown systems) and remove those blockers: test environments, automated rollout, agreed windows. Set clear SLAs by severity and report compliance to leadership. If patching truly can't happen soon, apply compensating controls such as blocking the port.
+    key_points:
+      - Make the risk concrete with real cases
+      - Remove blockers (testing, automation, windows)
+      - Severity-based SLAs and visibility
+      - Compensating controls
+quiz:
+  - question: How big was the SQL Slammer worm?
+    options:
+      - 376 bytes, a single UDP packet
+      - 10 megabytes
+      - About 1 GB
+      - It had no fixed size
+    answer: 0
+    explanation: The entire worm fit inside one 376-byte packet.
+  - question: How quickly did the infected population double in the first minute?
+    options:
+      - Every 37 minutes
+      - Every 8.5 seconds
+      - Every hour
+      - Every day
+    answer: 1
+    explanation: CAIDA measured a doubling time of about 8.5 seconds; Code Red took about 37 minutes.
+  - question: How long had a patch been available when Slammer hit?
+    options:
+      - It was a zero-day with no patch
+      - About six months
+      - One day
+      - Ten years
+    answer: 1
+    explanation: Microsoft released MS02-039 in July 2002; Slammer struck in January 2003.
+  - question: Slammer carried no destructive payload. Why did it still cause outages?
+    options:
+      - It deleted databases
+      - Its scanning traffic saturated networks and crashed routers
+      - It encrypted files
+      - It changed DNS records
+    answer: 1
+    explanation: Bandwidth saturation and router failures caused the ATM, airline and ISP disruptions.
+go_deeper:
+  - title: SQL Slammer
+    url: https://en.wikipedia.org/wiki/SQL_Slammer
+    type: article
+    source: Wikipedia
+    checked: 2026-11-25
+sources:
+  - title: The Spread of the Sapphire/Slammer Worm
+    url: https://www.caida.org/catalog/papers/2003_sapphire/
+    type: report
+    source: CAIDA
+    checked: 2026-11-25
+status: published
+reviewed_by_owner: false

@@ -1,0 +1,197 @@
+id: twitter-account-hijack-2020
+title: Twitter Account Hijacking
+tagline: Phone calls to remote-working staff gave attackers Twitter's internal admin tools. They used Obama's and Musk's accounts for a Bitcoin scam.
+date: 2020-07-15
+date_precision: day
+type: attack
+companies: [Twitter]
+technologies: [Admin tools, Social engineering, Two-factor authentication, Insider access]
+root_causes: [social engineering, stolen credentials]
+severity: 4
+difficulty: beginner
+depth_quick: |
+  On 15 July 2020, famous Twitter accounts, including Barack Obama, Joe Biden, Elon Musk, Bill Gates and Apple, all posted the same message: send Bitcoin and you'll get double back. It was a scam, and the accounts had been hijacked.
+
+  The attackers didn't break Twitter's code. They **phoned Twitter employees**, many working from home during the pandemic, and tricked them into giving up their login details (**phone spear phishing**). With those, they got into Twitter's internal **admin tool**, which could change any account's email address and so reset its password, even past the owner's two-factor login protection.
+
+  **130 accounts** were targeted. One scam wallet received over **US$110,000** before Twitter stopped it.
+
+  **The lesson:** powerful internal tools are a prime target. Limit who can use them and protect those logins with phishing-resistant methods.
+depth_engineer: |
+  **How they got in.** Per Twitter's statements (as summarised by Wikipedia), "the attackers successfully manipulated a small number of employees and used their credentials to access Twitter's internal systems, including getting through our two-factor protections." Twitter called it a **"phone spear phishing attack"**: social engineering of lower-level staff first, then using that access to reach employees with access to account tools.
+
+  **Reconnaissance.** A researcher who worked with the FBI told Ars Technica that attackers scraped **LinkedIn** to find Twitter employees likely to have admin access, used recruiter tools to get their phone numbers, and called them, often while they were working remotely.
+
+  **The admin "agent tool".** It could change account settings, including the account's **email address**. Attackers set emails they controlled, triggered password resets, and posted tweets, bypassing users' own 2FA because the change came from inside Twitter.
+
+  **Too many people with power.** Bloomberg reported that as many as **1,500** Twitter employees and contractors had access to admin tools able to reset accounts.
+
+  **Containment.** By 21:45 UTC Twitter acknowledged the incident, then temporarily stopped many verified accounts from tweeting or resetting passwords, a blunt but effective kill switch. Eight accounts had their full data downloaded, and 36 had direct messages accessed.
+
+  **Interview takeaway:** protect internal admin tools with least privilege, phishing-resistant MFA (security keys), approval workflows for sensitive actions, and anomaly alerts.
+depth_deep: |
+  ### Timeline (Wikipedia, July 2020)
+
+  - **15 July, ~20:00 UTC:** scam tweets start on cryptocurrency accounts (Coinbase, CoinDesk, Binance), after earlier activity on short "rare" usernames like @6.
+  - **20:17 UTC:** first tweet from Elon Musk's account; Obama, Biden, Gates, Bezos, Apple and others follow.
+  - **Over four hours:** one scam phrase is tweeted more than 3,000 times.
+  - **21:45 UTC:** Twitter says it's "aware of a security incident."
+  - **Shortly after:** many verified accounts can't tweet or reset passwords.
+  - **~3 hours after the first tweets:** Twitter believes it has restored all affected accounts.
+  - **16 July:** the FBI opens an investigation.
+  - **17 July:** Twitter confirms attackers used employees' credentials and got through two-factor protections.
+  - **30 July:** Twitter describes a "phone spear phishing attack."
+  - **31 July:** US Justice Department charges three individuals.
+  - **March 2021:** Graham Ivan Clark, charged as an adult in Florida, takes a plea deal: 3 years in prison followed by 3 years' probation.
+  - **June 2023:** Joseph James O'Connor ("PlugwalkJoe") is sentenced to five years in US federal prison.
+
+  ### Scale
+
+  - 130 accounts targeted; tweets sent from 45; DMs accessed for 36; full data downloaded for 8 (none verified).
+  - One wallet received over 320 deposits worth more than US$110,000 within minutes.
+
+  ### Side effects
+
+  Locking verified accounts briefly stopped some US National Weather Service offices from tweeting severe weather warnings (Wikipedia).
+
+  ### Twitter's changes
+
+  By September 2020, Twitter said it had heightened background checks for employees with access to key user data, introduced **phishing-resistant security keys** for day-to-day use, and trained customer support staff on social engineering. It hired a new CISO on 29 September 2020.
+
+  ### Why it mattered
+
+  CrowdStrike's Dmitri Alperovitch called it "the worst hack of a major social media platform yet." Experts warned the same access could be used to spread false information around major events like elections.
+replay_steps:
+  - order: 1
+    time: Before Jul 15
+    component: Attacker
+    component_kind: attacker
+    state: compromised
+    caption: Attackers scrape LinkedIn for Twitter staff likely to have admin access, and find their phone numbers.
+    connections: [Twitter employees]
+  - order: 2
+    time: Jul 15
+    component: Twitter employees
+    component_kind: user
+    state: compromised
+    caption: Remote-working employees get convincing phone calls and hand over credentials, including their 2FA.
+    connections: [Admin agent tool]
+    quick: true
+  - order: 3
+    time: Jul 15
+    component: Admin agent tool
+    component_kind: server
+    state: compromised
+    caption: Inside the internal tool, attackers change target accounts' email addresses and trigger password resets.
+    connections: [High-profile accounts]
+    quick: true
+  - order: 4
+    time: "~20:00–20:17 UTC"
+    component: High-profile accounts
+    component_kind: user
+    state: compromised
+    caption: Crypto company accounts, then Musk, Obama, Biden, Gates, Apple and others tweet a "double your Bitcoin" scam.
+    connections: [Twitter users]
+  - order: 5
+    time: Minutes
+    component: Twitter users
+    component_kind: user
+    state: compromised
+    caption: People send Bitcoin. One wallet collects over US$110,000.
+    connections: []
+  - order: 6
+    time: "21:45 UTC"
+    component: High-profile accounts
+    component_kind: user
+    state: recovering
+    caption: Twitter acknowledges the incident and temporarily stops many verified accounts from tweeting or resetting passwords.
+    connections: []
+    quick: true
+  - order: 7
+    time: Jul–Sep 2020
+    component: Admin agent tool
+    component_kind: server
+    state: recovering
+    caption: Access to admin tools is limited, security keys are rolled out, and arrests follow.
+    connections: []
+    quick: true
+impact:
+  affected: 130 Twitter accounts targeted (45 used to tweet, 36 with DMs accessed, 8 with data downloaded), plus users who sent money to the scam.
+  duration: About three hours of active hijacking on 15 July 2020 (roughly 20:00 to 23:00 UTC).
+  cost: Over US$110,000 sent to one scam wallet; Twitter's own costs not disclosed.
+lessons:
+  - Internal admin tools are as valuable to attackers as production systems; protect them accordingly.
+  - Limit admin access to the few who need it; Bloomberg reported up to 1,500 people had it.
+  - Use phishing-resistant MFA (security keys); codes can be phished over the phone.
+  - Require approval or extra checks for sensitive actions, such as changing a VIP account's email.
+  - Remote work changes the social engineering threat; train staff to verify callers.
+interview_questions:
+  - type: security
+    question: How did the 2020 Twitter attackers bypass high-profile users' two-factor authentication?
+    model_answer: |
+      They didn't attack the users at all. They phoned Twitter employees and tricked them into giving up their own credentials and 2FA, then used Twitter's internal admin tool. That tool could change an account's email address, which let attackers reset passwords and take over accounts. Changes made from inside the platform bypassed the users' own 2FA. The fixes are on the provider's side: least privilege for admin tools, phishing-resistant MFA for staff, approval workflows and alerts for sensitive account changes, and protections for high-profile accounts.
+    key_points:
+      - Insider tool abuse, not user compromise
+      - Phone spear phishing of employees
+      - Email change, password reset, takeover
+      - Least privilege, security keys, approval workflows
+  - type: system design
+    question: Design an internal customer-support admin tool that resists abuse by compromised employee accounts.
+    model_answer: |
+      Role-based access with minimal permissions; most agents shouldn't change emails or passwords at all. Require phishing-resistant MFA (FIDO2 keys) and device checks. Put sensitive actions behind two-person approval, especially for verified or high-risk accounts, and add cooling-off delays with notifications to the account owner. Log everything immutably and alert on anomalies such as many high-profile changes in a short time. Provide an emergency kill switch to freeze sensitive actions platform-wide.
+    key_points:
+      - Least privilege and RBAC
+      - FIDO2 MFA and device trust
+      - Two-person approval and owner notification
+      - Audit logs, anomaly detection, kill switch
+  - type: behavioural
+    question: Your company is now mostly remote. How would you reduce the risk of phone-based social engineering?
+    model_answer: |
+      Establish a rule that IT never asks for credentials or MFA codes by phone, with a known callback number for verification. Use security keys so codes can't be phished. Make reporting easy and reward it. Run realistic vishing exercises and train staff in high-privilege roles more intensively. Limit what any single compromised account can do. Twitter added background checks, security keys and support-staff training after its incident.
+    key_points:
+      - Clear never-share-codes policy and callback verification
+      - Phishing-resistant MFA
+      - Training and simulations for high-privilege roles
+      - Limit blast radius per account
+quiz:
+  - question: How did attackers gain access to Twitter's internal systems?
+    options:
+      - A zero-day in Twitter's website
+      - Phone spear phishing of Twitter employees to obtain their credentials
+      - Guessing celebrities' passwords
+      - A malicious browser extension
+    answer: 1
+    explanation: Twitter confirmed attackers manipulated employees and used their credentials, including getting past 2FA.
+  - question: What did the internal admin tool let attackers do?
+    options:
+      - Delete Twitter's servers
+      - Change account settings such as email addresses, enabling password resets and takeover
+      - Read everyone's passwords in plain text
+      - Change the Twitter logo
+    answer: 1
+    explanation: Changing the email let attackers reset passwords and post tweets.
+  - question: How many employees and contractors reportedly had access to such admin tools?
+    options:
+      - "2"
+      - About 20
+      - As many as 1,500
+      - None
+    answer: 2
+    explanation: Bloomberg reported up to 1,500 people had access, a large attack surface.
+  - question: Which security change did Twitter announce afterwards?
+    options:
+      - Deleting all verified accounts
+      - Day-to-day phishing-resistant security keys and more training for support staff
+      - Turning off two-factor authentication
+      - Moving to a new domain name
+    answer: 1
+    explanation: Twitter added security keys, heightened background checks, and social engineering training.
+go_deeper: []
+sources:
+  - title: 2020 Twitter account hijacking
+    url: https://en.wikipedia.org/wiki/2020_Twitter_account_hijacking
+    type: article
+    source: Wikipedia
+    checked: 2026-11-25
+status: published
+reviewed_by_owner: false

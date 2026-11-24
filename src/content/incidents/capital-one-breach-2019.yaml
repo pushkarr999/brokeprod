@@ -1,0 +1,204 @@
+id: capital-one-breach-2019
+title: Capital One Cloud Breach
+tagline: A misconfigured web firewall was tricked into asking AWS for its own credentials, which could read Capital One's storage buckets.
+date: 2019-07-29
+date_precision: day
+type: attack
+companies: [Capital One, Amazon Web Services]
+technologies: [AWS, SSRF, Instance metadata service, IAM, ModSecurity WAF, S3]
+root_causes: [injection / unsafe parsing, insecure defaults, stolen credentials]
+severity: 4
+difficulty: intermediate
+depth_quick: |
+  In July 2019, US bank **Capital One** announced that an outsider had stolen personal data on about **100 million** people in the US and **6 million** in Canada, mostly credit card application details going back to 2005.
+
+  The data was stored in Amazon's cloud. Capital One ran a **web application firewall** (a security filter for web traffic) that was set up wrongly. Per KrebsOnSecurity's source, the attacker tricked it into making a request to an internal cloud service that hands out **temporary credentials**. Those credentials had **far more access than they needed**, enough to list and read the bank's stored files.
+
+  Capital One learned about it from an outside researcher through its **responsible disclosure** program. The FBI arrested the person responsible.
+
+  **The lesson:** in the cloud, a small misconfiguration plus overly broad permissions can expose huge amounts of data.
+depth_engineer: |
+  **The cloud building blocks.** On AWS, a server can ask a local **instance metadata service** for temporary credentials tied to its **IAM role**. Whatever the role is allowed to do, those credentials can do.
+
+  **The attack (per KrebsOnSecurity's source).** Capital One used the open-source **ModSecurity WAF** with Apache in AWS. The WAF was **misconfigured**, so the intruder could "trick the firewall into relaying requests to a key back-end resource", the **metadata service**. That's **server-side request forgery (SSRF)**: making a server send requests on the attacker's behalf.
+
+  **Too much permission.** The WAF's role "was assigned too many permissions": it could list every S3 bucket it had access to and read their contents. With the credentials, the intruder downloaded the data.
+
+  **Amazon's view.** AWS said "the intrusion was caused by a misconfiguration of a web application firewall and not the underlying infrastructure," and described it as a misconfiguration of the Capital One-designed web application. Cloudflare's Evan Johnson argued SSRF had become "the most serious vulnerability facing organizations that use public clouds," and noted ModSecurity's default rules didn't detect SSRF.
+
+  **What was taken (Capital One):** application data from 2005 to early 2019 (names, addresses, birth dates, self-reported income); some customer status data; about **140,000 SSNs**; about **80,000 linked bank account numbers**; and about **1 million Canadian Social Insurance Numbers**. No card numbers or login credentials were compromised.
+
+  **Interview takeaway:** treat SSRF as critical in the cloud. Restrict access to metadata endpoints, apply least privilege to every role, and monitor for unusual bulk data access.
+depth_deep: |
+  ### Timeline (Capital One, Wikipedia)
+
+  - **22–23 March 2019:** the unauthorised access occurs.
+  - **17 July 2019:** an external security researcher reports the configuration vulnerability through Capital One's Responsible Disclosure Program.
+  - **19 July 2019:** Capital One determines that an outside individual obtained personal information.
+  - **29 July 2019:** public disclosure; the FBI arrests Paige Thompson, a former Amazon Web Services software engineer (Wikipedia).
+  - **2022:** Thompson is convicted of five felonies and two misdemeanours and sentenced to time served and five years of probation (Wikipedia).
+
+  ### Impact (Capital One)
+
+  - About **100 million** people in the US and **6 million** in Canada.
+  - Largest category: credit card application data from 2005 to early 2019.
+  - Portions of customer data: credit scores, limits, balances, payment history, and fragments of transaction data from 23 days in 2016–2018.
+  - About 140,000 US SSNs, 80,000 linked bank account numbers, and about 1 million Canadian SINs.
+  - "No credit card account numbers or log-in credentials were compromised."
+  - The government said it believed the data had been recovered, with no evidence it was used for fraud or shared.
+
+  ### How it was discovered
+
+  Not by internal monitoring but through the **Responsible Disclosure Program**: an outside researcher reported the issue on 17 July. Months had passed since the March access.
+
+  ### Debate over responsibility
+
+  KrebsOnSecurity's analysis captures the shared responsibility model's grey area. Amazon said its infrastructure wasn't at fault and pointed customers to tools like Access Advisor (to trim role permissions) and AWS WAF. Critics argued the metadata service made SSRF too damaging by default.
+
+  ### Key quote
+
+  > "The misconfiguration of the WAF allowed the intruder to trick the firewall into relaying requests to a key back-end resource on the AWS platform." (KrebsOnSecurity, citing a source with direct knowledge of the investigation)
+replay_steps:
+  - order: 1
+    time: Before Mar 2019
+    component: WAF server
+    component_kind: server
+    state: degraded
+    caption: A ModSecurity web application firewall in AWS is misconfigured, and its IAM role has broad S3 read access.
+    connections: [Metadata service]
+  - order: 2
+    time: Mar 22–23, 2019
+    component: Attacker
+    component_kind: attacker
+    state: compromised
+    caption: The attacker sends crafted requests that trick the WAF into relaying a request to the internal metadata service (SSRF).
+    connections: [WAF server]
+    quick: true
+  - order: 3
+    time: Mar 22–23
+    component: Metadata service
+    component_kind: cloud_region
+    state: compromised
+    caption: The metadata service hands back temporary credentials for the WAF's IAM role, as it's designed to.
+    connections: [Attacker]
+  - order: 4
+    time: Mar 22–23
+    component: S3 buckets
+    component_kind: database
+    state: compromised
+    caption: Using those credentials, the attacker lists and downloads bucket contents, data on about 106 million people.
+    connections: []
+    quick: true
+  - order: 5
+    time: Jul 17, 2019
+    component: Security researcher
+    component_kind: user
+    state: healthy
+    caption: An outside researcher reports the vulnerability through Capital One's responsible disclosure program.
+    connections: [WAF server]
+  - order: 6
+    time: Jul 19, 2019
+    component: WAF server
+    component_kind: server
+    state: recovering
+    caption: Capital One confirms the intrusion and fixes the issue immediately.
+    connections: []
+    quick: true
+  - order: 7
+    time: Jul 29, 2019
+    component: Customers
+    component_kind: user
+    state: recovering
+    caption: Public disclosure and an FBI arrest. The government believes the data was recovered.
+    connections: []
+    quick: true
+impact:
+  affected: About 100 million people in the US and 6 million in Canada, mainly credit card applicants (2005 to early 2019); 140,000 SSNs, 80,000 bank account numbers and about 1 million Canadian SINs.
+  duration: Access occurred on 22–23 March 2019; undetected until a researcher's report on 17 July 2019.
+  cost: not disclosed in our sources
+lessons:
+  - SSRF in the cloud can expose credentials through metadata services; block or harden metadata access.
+  - Apply least privilege to every IAM role; a firewall didn't need to read every bucket.
+  - Responsible disclosure programs catch what internal monitoring misses.
+  - Monitor for unusual bulk reads and listing of storage.
+  - Security tools themselves need secure configuration and review.
+interview_questions:
+  - type: security
+    question: Explain how SSRF can lead to a cloud data breach, using Capital One as the example.
+    model_answer: |
+      SSRF tricks a server into sending requests on the attacker's behalf. In AWS, servers can fetch temporary credentials from the instance metadata service for their IAM role. Capital One's misconfigured WAF could be made to relay a request to the metadata service, returning credentials for the WAF's role. That role was overly permissive and could list and read S3 buckets, so the attacker downloaded the data. Defences: block metadata access from apps that don't need it or require session-token-protected metadata requests, validate and allow-list outbound requests, apply least privilege to roles, and alert on unusual S3 access.
+    key_points:
+      - SSRF definition
+      - Metadata service returns role credentials
+      - Over-permissive role led to bulk S3 access
+      - Metadata hardening, least privilege, monitoring
+  - type: system design
+    question: How would you design IAM permissions for an internet-facing component like a web application firewall?
+    model_answer: |
+      Start from zero: grant only what the component needs. A WAF typically needs to write logs and read its own config, not read customer data buckets. Use separate roles per service, resource-level restrictions (specific bucket ARNs, prefixes), and conditions (source VPC, encryption). Review unused permissions regularly with access analysis tools, add guardrails at the account level that block risky access patterns, and alert on anomalies such as a WAF role suddenly listing buckets.
+    key_points:
+      - Least privilege per component
+      - Resource-level scoping and conditions
+      - Regular unused-permission reviews
+      - Organisation guardrails and anomaly alerts
+  - type: behavioural
+    question: An outside researcher emails you claiming they found a serious vulnerability in your production systems. How do you respond?
+    model_answer: |
+      Thank them, acknowledge quickly, and route the report to the security team through an established disclosure process. Triage urgently and verify the issue safely. If it's real, contain and fix it, investigate for prior exploitation (Capital One found data had already been taken months earlier), and involve legal and law enforcement as needed. Keep the researcher updated and credit them if appropriate. A good responsible disclosure program turns outsiders into an early warning system.
+    key_points:
+      - Fast acknowledgement and clear process
+      - Verify, contain, fix
+      - Investigate past exploitation
+      - Communicate and credit
+quiz:
+  - question: What type of attack was used against Capital One's WAF, according to KrebsOnSecurity?
+    options:
+      - SQL injection
+      - Server-side request forgery (SSRF)
+      - Cross-site scripting
+      - Brute-force login
+    answer: 1
+    explanation: The WAF was tricked into relaying requests to the AWS metadata service.
+  - question: Why could the stolen credentials read so much data?
+    options:
+      - They were root account passwords
+      - The WAF's IAM role had far more permissions than it needed, including listing and reading S3 buckets
+      - S3 buckets were public
+      - Encryption was turned off everywhere
+    answer: 1
+    explanation: Krebs's source said the WAF was assigned too many permissions.
+  - question: How did Capital One find out about the breach?
+    options:
+      - Its monitoring caught it immediately
+      - An external researcher reported it through its Responsible Disclosure Program
+      - Customers reported fraud
+      - AWS emailed them
+    answer: 1
+    explanation: The report came on 17 July 2019; the access had happened in March.
+  - question: What did Amazon say caused the intrusion?
+    options:
+      - A flaw in AWS infrastructure
+      - A misconfiguration of the web application firewall, not the underlying infrastructure
+      - A Capital One employee's laptop
+      - A DDoS attack
+    answer: 1
+    explanation: AWS said the cause was the WAF misconfiguration, not AWS IAM or the metadata service.
+go_deeper:
+  - title: Capital One — July 2019 data breach
+    url: https://en.wikipedia.org/wiki/Capital_One
+    type: article
+    source: Wikipedia
+    checked: 2026-11-25
+sources:
+  - title: 2019 Capital One Cyber Incident — What Happened
+    url: https://www.capitalone.com/digital/facts2019/
+    type: report
+    source: Capital One
+    checked: 2026-11-25
+  - title: What We Can Learn from the Capital One Hack
+    url: https://krebsonsecurity.com/2019/08/what-we-can-learn-from-the-capital-one-hack/
+    type: article
+    source: KrebsOnSecurity
+    checked: 2026-11-25
+status: published
+reviewed_by_owner: false

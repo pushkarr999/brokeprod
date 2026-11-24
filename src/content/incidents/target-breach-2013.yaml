@@ -1,0 +1,204 @@
+id: target-breach-2013
+title: Target Holiday Card Breach
+tagline: Attackers used an HVAC contractor's stolen login to plant card-stealing malware on Target's tills over the holidays.
+date: 2013-12-19
+date_precision: day
+type: attack
+companies: [Target, Fazio Mechanical Services, FireEye]
+technologies: [Point-of-sale systems, Windows, Network segmentation, Malware]
+root_causes: [stolen credentials, unpatched flaw]
+severity: 4
+difficulty: beginner
+depth_quick: |
+  Between 27 November and 15 December 2013, the busiest shopping weeks of the year, criminals stole payment card data from US retailer **Target**. Up to **40 million** credit and debit cards were affected, plus personal details of up to **70 million** more people.
+
+  According to investigators quoted by Brian Krebs, the attackers got in using **login credentials stolen from Fazio Mechanical**, a heating and refrigeration contractor that had access to Target's network for billing and project work. From there they reached the **checkout terminals** (point-of-sale systems) and installed malware that copied card details as customers paid.
+
+  Bloomberg Businessweek reported that Target's security tools **raised alerts**, but the team didn't act in time to stop the theft.
+
+  **The lesson:** your security is only as strong as your weakest supplier's login, and alerts are useless if nobody responds.
+depth_engineer: |
+  **Entry point.** Sources told KrebsOnSecurity that attackers first broke in on **15 November 2013** "using network credentials stolen from Fazio Mechanical Services," a Pennsylvania refrigeration and HVAC contractor. Fazio said its "data connection with Target was exclusively for electronic billing, contract submission and project management." Wikipedia notes this was "not officially confirmed" by investigators.
+
+  **From vendor portal to tills.** The key failure is that a foothold gained through a supplier connection could reach the **point-of-sale (POS)** environment. This is why the case is a standard example in discussions of **network segmentation** and supply chain risk.
+
+  **The malware.** Time magazine reported the POS malware was "BlackPOS," used against **unpatched Windows computers** at Target. Memory-scraping POS malware captures card data while it's processed in the terminal's memory.
+
+  **Data stolen (per Target's disclosures):**
+  - Card names, numbers, expiration dates and CVV codes for up to **40 million** cards.
+  - **Encrypted debit PINs** (Triple DES), which Target said remained "safe and secure."
+  - Names, addresses, phone numbers or emails for up to **70 million** additional people, so up to **110 million** affected in total.
+
+  **Missed alerts.** Bloomberg Businessweek reported Target's security team was notified through the **FireEye** service it used, "had ample time to disrupt the theft," but didn't act.
+
+  **Interview takeaway:** segment third-party access away from sensitive systems, apply least privilege to vendor accounts, and make sure high-confidence alerts have an owner and a response process.
+depth_deep: |
+  ### Timeline (Wikipedia, KrebsOnSecurity)
+
+  - **15 November 2013:** attackers first access Target's network with credentials stolen from Fazio Mechanical (Krebs's sources).
+  - **27 November – 15 December 2013:** card data stolen at Target stores, spanning Black Friday and the holiday season.
+  - **18 December 2013:** Brian Krebs breaks the news.
+  - **19 December 2013:** Target confirms the breach; up to 40 million cards.
+  - **27 December 2013:** Target discloses encrypted debit PIN data was also taken.
+  - **10 January 2014:** Target discloses personal data of up to 70 million more people.
+  - **February 2014:** Target tells reporters the intrusion traced back to a third-party vendor's stolen credentials; Fazio issues a statement.
+  - **5 May 2014:** CEO Gregg Steinhafel resigns. Analysts speculated the breach was a factor, along with losses from Canadian expansion.
+  - **May 2017:** $18.5 million settlement with 47 states and the District of Columbia.
+
+  ### Cost
+
+  Wikipedia (Supply chain attack article) says Target spent around **$61 million** responding to the breach, per its fourth-quarter report, and ninety lawsuits were filed. The company had begun installing a $1.6 million security system six months before.
+
+  ### The vendor's position
+
+  > "Our data connection with Target was exclusively for electronic billing, contract submission and project management." (Fazio Mechanical statement, via KrebsOnSecurity)
+
+  ### Why it became a textbook case
+
+  - **Third-party access:** a contractor's credentials were enough to get a foothold.
+  - **Flat networks:** the path from a business system to payment terminals should have been blocked.
+  - **Alert fatigue and response:** tooling detected activity, but humans didn't act fast enough.
+  - **Executive accountability:** the CEO's resignation made security a board-level topic.
+replay_steps:
+  - order: 1
+    time: Before Nov 2013
+    component: HVAC contractor
+    component_kind: user
+    state: compromised
+    caption: Credentials for Fazio Mechanical's connection to Target, used for billing and projects, are stolen.
+    connections: [Target network]
+  - order: 2
+    time: Nov 15, 2013
+    component: Attacker
+    component_kind: attacker
+    state: compromised
+    caption: Attackers log in to Target's network with the vendor's credentials.
+    connections: [Target network]
+    quick: true
+  - order: 3
+    time: Nov 2013
+    component: Target network
+    component_kind: network
+    state: compromised
+    caption: From that foothold they move toward the store payment environment. Segmentation doesn't stop them.
+    connections: [Checkout terminals]
+  - order: 4
+    time: Nov 27 – Dec 15
+    component: Checkout terminals
+    component_kind: device
+    state: compromised
+    caption: POS malware on unpatched Windows tills copies card data as customers pay during the holiday rush.
+    connections: [Security alerts]
+    quick: true
+  - order: 5
+    time: During theft
+    component: Security alerts
+    component_kind: server
+    state: degraded
+    caption: FireEye tooling raises alerts, but per Bloomberg the team doesn't act in time.
+    connections: []
+  - order: 6
+    time: Dec 18–19
+    component: Customers
+    component_kind: user
+    state: compromised
+    caption: Brian Krebs reports the breach and Target confirms it. Up to 40 million cards, later 70 million more people.
+    connections: []
+    quick: true
+  - order: 7
+    time: 2014–2017
+    component: Target network
+    component_kind: network
+    state: recovering
+    caption: Response costs, lawsuits, the CEO's resignation and an $18.5 million multistate settlement follow.
+    connections: []
+    quick: true
+impact:
+  affected: Up to 40 million payment cards and personal data of up to 70 million additional people (up to 110 million total) who shopped at Target.
+  duration: Card theft ran from 27 November to 15 December 2013; attackers were first inside on 15 November.
+  cost: Around $61 million in breach response costs (Q4 report, per Wikipedia), plus an $18.5 million multistate settlement in 2017.
+lessons:
+  - Third-party access is part of your attack surface; isolate vendor connections from sensitive systems.
+  - Segment payment environments strictly from general business networks.
+  - Detection without response doesn't stop breaches; alerts need owners and playbooks.
+  - Patch and harden point-of-sale systems like any other critical server.
+interview_questions:
+  - type: security
+    question: How could stolen credentials from an HVAC contractor lead to stolen payment cards at Target?
+    model_answer: |
+      The contractor had network access for billing and project management. Attackers stole those credentials and used them to get a foothold inside Target's network. Because the network wasn't segmented tightly enough, they could move from that foothold toward the point-of-sale environment, then install memory-scraping malware on checkout terminals to capture card data during transactions. The fixes are strict segmentation (vendor access confined to the specific apps they need), least-privilege vendor accounts with MFA, monitoring of lateral movement, and hardening POS systems.
+    key_points:
+      - Vendor credentials as initial access
+      - Lateral movement because of weak segmentation
+      - POS memory-scraping malware
+      - Segmentation, MFA and least privilege for vendors
+  - type: system design
+    question: Design network access for third-party vendors in a large retailer.
+    model_answer: |
+      Give vendors access only to specific applications through a broker (VPN with per-app access, or a zero-trust access proxy), not to the network. Require MFA and per-person accounts, not shared logins. Put payment systems in a separate, tightly controlled segment with deny-by-default rules, and never allow routes from vendor zones. Log and monitor vendor sessions, auto-expire access, and review it regularly. Assess vendors' own security.
+    key_points:
+      - App-level brokered access, not network-level
+      - MFA, named accounts, expiry
+      - Payment environment isolation
+      - Monitoring and vendor risk reviews
+  - type: behavioural
+    question: Your security tool flagged malware, but the team didn't act and a breach followed. How would you fix the process?
+    model_answer: |
+      Look at why the alert was missed without blaming individuals: too much noise, unclear ownership, no escalation path, or no authority to act. Reduce false positives so high-severity alerts stand out, assign clear on-call ownership with response time targets, write playbooks for common alert types, and allow automatic containment for high-confidence detections. Test it with exercises and track time to respond.
+    key_points:
+      - Blameless analysis of the miss
+      - Reduce noise, prioritise high-confidence alerts
+      - Ownership, SLAs, playbooks
+      - Automated containment and drills
+quiz:
+  - question: How did attackers reportedly first get into Target's network?
+    options:
+      - A zero-day in Target's website
+      - Network credentials stolen from an HVAC contractor, Fazio Mechanical
+      - A Target employee sold access
+      - Through the in-store Wi-Fi
+    answer: 1
+    explanation: Sources told KrebsOnSecurity the first access on 15 November 2013 used Fazio's stolen credentials.
+  - question: Where was the card data captured?
+    options:
+      - On Target's website
+      - On point-of-sale (checkout) terminals in stores, using malware
+      - At the banks
+      - Through phishing emails to customers
+    answer: 1
+    explanation: Malware on POS systems copied card details during transactions.
+  - question: What did Bloomberg Businessweek report about Target's security alerts?
+    options:
+      - There were no alerts
+      - The FireEye service alerted the team, but it didn't act in time to stop the theft
+      - Alerts went to the attackers
+      - Alerts were sent only after the breach ended
+    answer: 1
+    explanation: The team was notified and "had ample time to disrupt the theft," but didn't act.
+  - question: How many additional people's personal details (beyond cards) were disclosed as stolen?
+    options:
+      - About 1,000
+      - Up to 70 million
+      - None
+      - Exactly 40 million
+    answer: 1
+    explanation: On 10 January 2014, Target disclosed up to 70 million more people's names, addresses, phones or emails.
+go_deeper:
+  - title: Supply chain attack — Target
+    url: https://en.wikipedia.org/wiki/Supply_chain_attack
+    type: article
+    source: Wikipedia
+    checked: 2026-11-25
+sources:
+  - title: Target Hackers Broke in Via HVAC Company
+    url: https://krebsonsecurity.com/2014/02/target-hackers-broke-in-via-hvac-company/
+    type: article
+    source: KrebsOnSecurity
+    checked: 2026-11-25
+  - title: History of Target Corporation — 2013 data breach
+    url: https://en.wikipedia.org/wiki/2013_Target_data_breach
+    type: article
+    source: Wikipedia
+    checked: 2026-11-25
+status: published
+reviewed_by_owner: false

@@ -1,0 +1,193 @@
+id: colonial-pipeline-ransomware-2021
+title: Colonial Pipeline Ransomware
+tagline: One leaked password for an unused VPN account with no MFA led to ransomware, a six-day pipeline shutdown and US East Coast fuel shortages.
+date: 2021-05-07
+date_precision: day
+type: attack
+companies: [Colonial Pipeline, DarkSide]
+technologies: [VPN, Ransomware, Multi-factor authentication, Critical infrastructure]
+root_causes: [stolen credentials, missing MFA]
+severity: 5
+difficulty: beginner
+depth_quick: |
+  On 7 May 2021, **Colonial Pipeline**, which carries about **45% of the fuel** used on the US East Coast, was hit by **ransomware** and shut its entire pipeline down.
+
+  The attackers got in using a **password for an old, inactive VPN account** (remote access to the company network). The account didn't use **multi-factor authentication (MFA)**, so the password alone was enough. Wikipedia says the password was likely found on the dark web.
+
+  The ransomware mainly hit business systems like **billing**, not the pumps themselves, but Colonial stopped the pipeline as a precaution and because it couldn't bill customers. Panic buying followed, and petrol stations across the Southeast ran dry. Colonial paid about **$4.4 million** in Bitcoin, and the US government later recovered about **$2.3 million** of it.
+
+  **The lesson:** remove unused accounts and turn on MFA everywhere. One forgotten login can shut down critical infrastructure.
+depth_engineer: |
+  **Initial access.** Per Wikipedia, "the attackers gained access to the system using a compromised password for an inactive virtual private network (VPN) account, which did not have multi-factor authentication enabled." It's described as one of the first high-profile attacks starting from a breached password likely found on the dark web, rather than a technical exploit.
+
+  **Attackers.** The FBI and media identified the criminal group **DarkSide**, which is believed to have stolen about **100 GB** of data the day before deploying ransomware.
+
+  **IT vs OT.** The attack targeted billing and business systems. The **oil pumping systems kept working**, but Colonial halted pipeline operations. CNN sources cited the inability to bill customers, and the company cited concern that attackers could have information enabling further attacks. Even without touching operational technology, the business impact forced a physical shutdown.
+
+  **Ransom.** Colonial paid **75 bitcoin (about $4.4 million)** within hours, overseen by the FBI. DarkSide supplied a decryption tool. On 7 June the Justice Department recovered **63.7 bitcoin**, about 84% of the payment, though by then worth only about $2.3 million after Bitcoin's price fell.
+
+  **Recovery.** The restart began at 5 p.m. on 12 May after a six-day shutdown, and all systems were normal by 15 May. A regulator later proposed a penalty partly because Colonial had probably not planned adequately for manual shutdown and restart, which "contributed to the nationwide effects."
+
+  **Interview takeaway:** identity is the new perimeter. Enforce MFA, deprovision unused accounts, separate IT from OT, and rehearse running critical operations without IT systems.
+depth_deep: |
+  ### Timeline (Wikipedia)
+
+  - **6 May 2021:** DarkSide is believed to steal about 100 GB of data.
+  - **7 May 2021:** ransomware hits; Colonial halts all pipeline operations and pays 75 BTC (about $4.4M) within hours.
+  - **9 May:** President Biden declares a state of emergency. The FMCSA issues an emergency declaration for 17 states and DC to keep fuel moving. DarkSide says its goal is "to make money, and not creating problems for society."
+  - **10 May:** Georgia declares a state of emergency.
+  - **11 May:** 71% of filling stations in Charlotte are out of fuel.
+  - **12 May:** Executive Order 14028 on improving US cybersecurity is signed. Pipeline restart begins at 5 p.m.
+  - **14 May:** 87% of Washington, D.C. stations have run out.
+  - **15 May:** all Colonial systems and operations back to normal.
+  - **27 May:** TSA issues a security directive requiring pipeline operators to report cyber incidents to CISA and appoint a 24/7 cybersecurity coordinator.
+  - **7 June:** the DOJ recovers 63.7 BTC (about $2.3M).
+  - **May 2022:** PHMSA proposes a $986,400 penalty related to control room management, including inadequate planning for manual shutdown and restart.
+
+  ### Impact
+
+  - Fuel shortages in Alabama, Florida, Georgia, North Carolina and South Carolina, worsened by panic buying. Average fuel prices exceeded $3 per gallon, the highest since 2014.
+  - Airlines adjusted schedules; airports in Charlotte and Atlanta were affected, plus at least five others.
+  - Described as the largest cyberattack on an oil infrastructure target in US history.
+
+  ### The CEO's decision
+
+  > "It was the right thing to do for the country." (Joseph Blount, Colonial CEO, on paying the ransom, Wall Street Journal interview)
+
+  ### Policy consequences
+
+  Executive Order 14028 (software security standards, a Cyber Safety Review Board, better incident response), the TSA pipeline security directives, and a $10 million State Department reward for information on DarkSide members.
+replay_steps:
+  - order: 1
+    time: Before May 2021
+    component: Inactive VPN account
+    component_kind: user
+    state: degraded
+    caption: An old VPN account is still enabled, has no MFA, and its password has leaked.
+    connections: [Corporate network]
+  - order: 2
+    time: Before May 7
+    component: DarkSide
+    component_kind: attacker
+    state: compromised
+    caption: Attackers log in to the VPN with just the password and get into the corporate network.
+    connections: [Corporate network]
+    quick: true
+  - order: 3
+    time: May 6
+    component: Corporate network
+    component_kind: network
+    state: compromised
+    caption: About 100 GB of data is stolen before the ransomware is launched.
+    connections: [Billing systems]
+  - order: 4
+    time: May 7
+    component: Billing systems
+    component_kind: server
+    state: down
+    caption: Ransomware hits business IT, including billing. The pumping systems themselves keep working.
+    connections: [Pipeline operations]
+    quick: true
+  - order: 5
+    time: May 7–12
+    component: Pipeline operations
+    component_kind: device
+    state: down
+    caption: Colonial halts the whole pipeline as a precaution and because it can't bill. 45% of East Coast fuel stops flowing.
+    connections: [Drivers and airports]
+    quick: true
+  - order: 6
+    time: May 9–14
+    component: Drivers and airports
+    component_kind: user
+    state: degraded
+    caption: Panic buying empties petrol stations across the Southeast and airports scramble for fuel.
+    connections: []
+  - order: 7
+    time: May 12–15
+    component: Pipeline operations
+    component_kind: device
+    state: recovering
+    caption: After paying about $4.4M ransom, Colonial restarts on 12 May. Operations are normal by 15 May.
+    connections: []
+    quick: true
+impact:
+  affected: The pipeline carrying about 45% of US East Coast fuel; fuel shortages across Southeastern states and Washington, D.C.; airlines and airports.
+  duration: Six-day pipeline shutdown (7–12 May 2021), with operations normal by 15 May.
+  cost: 75 BTC (about $4.4 million) ransom, of which about $2.3 million was recovered; wider economic cost not disclosed.
+lessons:
+  - Enforce MFA on all remote access; a password alone was enough here.
+  - Deprovision inactive accounts promptly; forgotten logins are open doors.
+  - Separate IT and OT, and plan to run critical operations when business systems fail.
+  - Rehearse manual shutdown and restart so a cyber incident doesn't become a national supply problem.
+  - Monitor for leaked credentials on the dark web.
+interview_questions:
+  - type: security
+    question: What simple controls would most likely have prevented the Colonial Pipeline attack?
+    model_answer: |
+      MFA on the VPN: the attackers only had a password, so a second factor would have stopped them. Deprovisioning: the account was inactive, so regular access reviews and automatic disabling of unused accounts would have removed it. Credential monitoring: checking for leaked passwords and forcing resets. Beyond that, network segmentation and backups limit ransomware's damage, and separating billing from operations reduces pressure to shut down physical systems.
+    key_points:
+      - MFA on all remote access
+      - Disable inactive accounts
+      - Leaked credential monitoring
+      - Segmentation and backups
+  - type: system design
+    question: The ransomware hit IT systems, yet the physical pipeline was shut down. How would you design a critical infrastructure company to avoid that?
+    model_answer: |
+      Separate IT and OT networks so business compromise can't reach control systems, and have strong evidence of that separation so leaders don't feel forced to shut down out of uncertainty. Make critical business functions (billing, scheduling) able to run in a degraded or manual mode for days. Keep offline, tested backups and rebuild procedures. Plan and practise manual operation and restart; the regulator noted Colonial hadn't planned adequately for this. Have decision frameworks ready for when to shut down.
+    key_points:
+      - IT/OT segmentation with verification
+      - Manual and degraded modes for business functions
+      - Offline backups and rebuild drills
+      - Pre-agreed shutdown decision frameworks
+  - type: behavioural
+    question: Colonial paid the ransom. What factors would you weigh in deciding whether to pay?
+    model_answer: |
+      Safety and public impact (fuel supply), how quickly you can restore from backups, legal and sanctions issues, the chance the decryptor works, and the fact that paying funds criminals and doesn't guarantee stolen data stays private. Involve law enforcement early; the FBI recovered about 84% of Colonial's Bitcoin. The best position is one where you don't need to pay because restore and manual operations are rehearsed.
+    key_points:
+      - Public and safety impact vs restore capability
+      - Legal, sanctions, law enforcement
+      - Payment doesn't guarantee outcomes
+      - Preparation reduces pressure to pay
+quiz:
+  - question: How did attackers get into Colonial Pipeline's network?
+    options:
+      - A zero-day in pipeline control software
+      - A compromised password for an inactive VPN account without MFA
+      - A malicious USB drive
+      - Phishing the CEO
+    answer: 1
+    explanation: The VPN account was no longer in use and only needed a password.
+  - question: Which systems did the ransomware mainly affect?
+    options:
+      - The pumps directly
+      - Business systems such as billing; the pumping systems kept working
+      - Only email
+      - Nothing; it was a hoax
+    answer: 1
+    explanation: Colonial halted operations as a precaution and because it couldn't bill customers.
+  - question: How much of the ransom did the US government recover?
+    options:
+      - None
+      - 63.7 bitcoin, about 84% of the payment (worth about $2.3M by then)
+      - All of it plus interest
+      - 1 bitcoin
+    answer: 1
+    explanation: Bitcoin's price fell, so the recovered coins were worth about half the original value.
+  - question: What federal action followed on 12 May 2021?
+    options:
+      - A ban on pipelines
+      - Executive Order 14028 to improve US cybersecurity
+      - Nationalising Colonial
+      - A ban on Bitcoin
+    answer: 1
+    explanation: EO 14028 raised software security standards and created a Cyber Safety Review Board.
+go_deeper: []
+sources:
+  - title: Colonial Pipeline ransomware attack
+    url: https://en.wikipedia.org/wiki/Colonial_Pipeline_ransomware_attack
+    type: article
+    source: Wikipedia
+    checked: 2026-11-25
+status: published
+reviewed_by_owner: false
