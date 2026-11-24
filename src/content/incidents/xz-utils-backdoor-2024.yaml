@@ -1,0 +1,207 @@
+id: xz-utils-backdoor-2024
+title: xz-utils Backdoor
+tagline: A years-long campaign put a hidden SSH backdoor into a core Linux compression library. An engineer spotted it because logins got slower.
+date: 2024-03-29
+date_precision: day
+type: supply_chain
+companies: [Tukaani Project (XZ Utils), Debian, Red Hat, Microsoft]
+technologies: [XZ Utils / liblzma, OpenSSH, systemd, Autotools build scripts, Linux distributions]
+root_causes: [poisoned dependency, social engineering]
+severity: 5
+difficulty: advanced
+depth_quick: |
+  On 29 March 2024, Microsoft engineer **Andres Freund** posted a warning: the **xz** compression tools, part of almost every Linux system, had been **backdoored**.
+
+  He'd noticed that **SSH logins** on his test machine were using too much CPU, about **0.5 seconds instead of 0.01**. Digging in, he found hidden code in xz's library (**liblzma**) that could hijack the SSH server, potentially letting the attacker run commands on affected machines.
+
+  The backdoor was planted by someone using the name **"Jia Tan"**, who had spent **over two years** becoming a trusted xz maintainer, helped by other accounts that **pressured** the original, overworked maintainer. The malicious code was cleverly hidden in test files and in release downloads that didn't match the public source code.
+
+  It was caught before reaching most stable Linux releases. It had reached some testing and development versions.
+
+  **The lesson:** open-source projects depend on a few unpaid maintainers, and patient social engineering can turn that trust into an attack.
+depth_engineer: |
+  **Where it hid.** Freund: "The upstream xz repository and the xz tarballs have been backdoored."
+  - **Repository:** the bulk of the payload was obfuscated inside "test" files, `tests/files/bad-3-corrupt_lzma2.xz` and `good-large_compressed.lzma`.
+  - **Release tarballs only:** a modified `build-to-host.m4` existed only in the **release tarballs** for **5.6.0 and 5.6.1**, not in the git source. It injected an obfuscated script that ran at the end of `configure`.
+
+  **Selective activation.** The build-time script only patched liblzma's Makefile when conditions matched, such as an **x86-64 Linux** target and a **Debian or RPM package build** (`debian/rules` present or `RPM_ARCH` = x86_64). It only works on glibc systems. At runtime it checked for things like `argv[0]` being `/usr/sbin/sshd` and `TERM` being unset, plus countermeasures to make analysis harder.
+
+  **Why SSH?** OpenSSH doesn't use liblzma directly. But several distributions **patch OpenSSH to support systemd notification**, which pulls in **libsystemd**, which depends on **liblzma**. Through that chain, the backdoored library was loaded into `sshd`, where it **replaced an existing OpenSSH function with a malicious version** (Wikipedia).
+
+  **The slowdown that gave it away.** Backdoored sshd logins took "about 0.5s on my older system" versus about 0.01s without it. Freund also saw **valgrind errors**. Starting sshd outside systemd didn't show the slowdown, a clue to the systemd link.
+
+  **The long con.** Wikipedia: starting in **2021**, "Jia Tan" built trust while suspected **sock puppet** accounts (for example "Jigar Kumar") pressured original maintainer **Lasse Collin**, until Jia Tan got maintainer permissions and introduced the backdoor in **February 2024**.
+
+  **Interview takeaway:** compare release artifacts with source, build from source in hermetic and reproducible pipelines, minimise transitive dependencies in privileged processes, and investigate small performance anomalies.
+depth_deep: |
+  ### Timeline (Wikipedia, Openwall, CISA)
+
+  - **2021:** "Jia Tan" begins contributing to XZ Utils.
+  - **2021–2023:** suspected sock puppet accounts pressure maintainer Lasse Collin to add maintainers. Jia Tan eventually gets maintainer permissions.
+  - **February 2024:** the backdoor is deliberately included; versions **5.6.0** and **5.6.1** are affected.
+  - **Weeks before 29 March:** Andres Freund notices odd symptoms on Debian sid (unstable): slow, CPU-heavy SSH logins and valgrind errors.
+  - **29 March 2024:** Freund posts to oss-security on Openwall. CISA issues an advisory recommending rollback to an uncompromised version. CVE-2024-3094 is assigned a CVSS score of **10.0**.
+  - **Following days:** Red Hat, SUSE, Debian and other distributors revert to older versions. GitHub temporarily disables the XZ repository.
+  - **30 March 2024:** project email forwarding to Jia Tan stopped.
+  - **9 April 2024:** Collin regains access to GitHub. **29 May 2024:** version 5.6.2 released with the backdoor removed.
+  - **August 2025:** Binarly finds at least 35 Docker Hub images still containing the backdoor, including old Debian development images (Wikipedia).
+
+  ### The trigger conditions (Freund)
+
+  - Targets only x86-64 Linux, and only builds as part of a Debian or RPM package.
+  - Only works on glibc-based systems.
+  - Runtime checks include `TERM` not set and `argv[0]` being `/usr/sbin/sshd`.
+
+  ### Why it nearly worked
+
+  - **Trust built over years,** not a quick break-in.
+  - **Source vs release mismatch:** reviewers reading the git repository wouldn't see `build-to-host.m4` changes.
+  - **Payload in binary test files,** which people rarely inspect.
+  - **Transitive dependency path** into sshd through a distribution patch, which nobody would think to check.
+
+  ### Why it was caught
+
+  Curiosity about a half-second slowdown and some valgrind warnings, plus one engineer's willingness to dig into "probably nothing." It's frequently cited as lucky as much as systematic.
+replay_steps:
+  - order: 1
+    time: 2021–2023
+    component: Jia Tan
+    component_kind: attacker
+    state: compromised
+    caption: A new contributor builds trust in XZ Utils while sock puppet accounts pressure the tired original maintainer.
+    connections: [XZ maintainer access]
+    quick: true
+  - order: 2
+    time: 2023
+    component: XZ maintainer access
+    component_kind: config
+    state: compromised
+    caption: Jia Tan is given maintainer permissions on the project.
+    connections: [xz 5.6.0 and 5.6.1 tarballs]
+  - order: 3
+    time: Feb 2024
+    component: xz 5.6.0 and 5.6.1 tarballs
+    component_kind: package
+    state: compromised
+    caption: Obfuscated payloads hide in binary test files, and release tarballs carry a modified build script not in git.
+    connections: [Distro builds]
+  - order: 4
+    time: Feb–Mar 2024
+    component: Distro builds
+    component_kind: ci_pipeline
+    state: compromised
+    caption: Only on x86-64 Debian or RPM package builds, the script patches a backdoor into liblzma.
+    connections: [sshd]
+    quick: true
+  - order: 5
+    time: Runtime
+    component: sshd
+    component_kind: server
+    state: compromised
+    caption: Via the systemd patch, libsystemd loads liblzma into sshd, and the backdoor replaces an OpenSSH function.
+    connections: []
+  - order: 6
+    time: Mar 2024
+    component: Andres Freund
+    component_kind: user
+    state: degraded
+    caption: SSH logins on Debian sid take about 0.5s instead of 0.01s, with valgrind errors. He investigates.
+    connections: [sshd]
+    quick: true
+  - order: 7
+    time: Mar 29, 2024
+    component: Distro builds
+    component_kind: ci_pipeline
+    state: recovering
+    caption: Freund reports on oss-security. CISA advises rollback and distributions revert to older xz versions.
+    connections: []
+    quick: true
+impact:
+  affected: Systems that installed XZ Utils 5.6.0 or 5.6.1, mainly testing and development distribution versions (such as Debian sid); caught before most stable releases shipped it.
+  duration: Backdoored releases existed from February 2024 until discovery on 29 March 2024; the trust campaign ran from 2021.
+  cost: not disclosed
+lessons:
+  - Release artifacts can differ from source; build from source and compare.
+  - Maintainer burnout is a security risk; pressure campaigns can transfer control to attackers.
+  - Binary test files and build scripts can hide malicious code.
+  - Privileged processes like sshd should load as few transitive libraries as possible.
+  - Investigate small anomalies; a 0.5-second slowdown exposed a major backdoor.
+interview_questions:
+  - type: security
+    question: How did the xz backdoor end up inside sshd when OpenSSH doesn't use xz?
+    model_answer: |
+      Several Linux distributions patch OpenSSH to support systemd notifications, linking sshd against libsystemd. libsystemd depends on liblzma from XZ Utils. So the backdoored liblzma was loaded into sshd's process through a transitive dependency introduced by a distribution patch, where it replaced an OpenSSH function with a malicious version. This shows why privileged processes should minimise dependencies, and why distro patches expand the attack surface.
+    key_points:
+      - Distro patch adds systemd notify support
+      - libsystemd depends on liblzma
+      - Transitive load into sshd
+      - Minimise dependencies of privileged processes
+  - type: system design
+    question: How would a Linux distribution protect itself from upstream release tarballs that don't match the public source, as with xz?
+    model_answer: |
+      Build from tagged source in version control rather than maintainer-supplied tarballs, or verify tarballs reproduce exactly from the tagged source. Use reproducible, hermetic builds and compare outputs across independent builders. Regenerate autotools output instead of trusting shipped configure scripts. Flag binary blobs and test fixtures that change between releases. Track maintainer changes and require extra review when trust shifts. Distribute packages with provenance attestations.
+    key_points:
+      - Build from VCS or verify tarball reproducibility
+      - Regenerate generated files
+      - Reproducible hermetic builds
+      - Review maintainer changes and binary blobs
+  - type: behavioural
+    question: You notice a small, unexplained performance regression after a dependency update. It's probably nothing. What do you do?
+    model_answer: |
+      Investigate, at least briefly: reproduce it, profile it, and bisect to the change that caused it. Andres Freund's curiosity about about 0.5 seconds of extra SSH login time uncovered the xz backdoor. Unexplained behaviour changes in dependencies deserve a look, and if something looks suspicious, report it responsibly to maintainers, distributions or security lists rather than staying silent.
+    key_points:
+      - Reproduce, profile, bisect
+      - Treat unexplained changes as signals
+      - Report responsibly
+quiz:
+  - question: What first made Andres Freund suspicious?
+    options:
+      - An antivirus alert
+      - SSH logins using a lot of CPU, about 0.5s instead of 0.01s, plus valgrind errors
+      - A tip from a government agency
+      - A failed build
+    answer: 1
+    explanation: He investigated the slowdown on Debian sid and found the backdoor.
+  - question: Where was part of the backdoor hidden so that reviewers of the git repository wouldn't see it?
+    options:
+      - In the README
+      - In release tarballs only, via a modified build-to-host.m4 not present in git
+      - In a GitHub Actions workflow
+      - In the project's website
+    answer: 1
+    explanation: Freund noted the injecting build script existed only in the distributed tarballs.
+  - question: How did "Jia Tan" gain the ability to publish releases?
+    options:
+      - By hacking GitHub
+      - Through over two years of contributions plus a sock puppet pressure campaign, until they were made maintainer
+      - By buying the project
+      - Through a stolen password
+    answer: 1
+    explanation: Wikipedia describes a multi-year campaign starting in 2021.
+  - question: Which XZ Utils versions contained the backdoor?
+    options:
+      - 5.4.0 and 5.4.1
+      - 5.6.0 and 5.6.1
+      - All versions since 2009
+      - Only 5.6.2
+    answer: 1
+    explanation: CISA advised rolling back from 5.6.0 and 5.6.1; 5.6.2 removed the backdoor.
+go_deeper:
+  - title: Reported Supply Chain Compromise Affecting XZ Utils Data Compression Library, CVE-2024-3094
+    url: https://www.cisa.gov/news-events/alerts/2024/03/29/reported-supply-chain-compromise-affecting-xz-utils-data-compression-library-cve-2024-3094
+    type: advisory
+    source: CISA
+    checked: 2026-11-25
+  - title: XZ Utils backdoor
+    url: https://en.wikipedia.org/wiki/XZ_Utils_backdoor
+    type: article
+    source: Wikipedia
+    checked: 2026-11-25
+sources:
+  - title: backdoor in upstream xz/liblzma leading to ssh server compromise
+    url: https://www.openwall.com/lists/oss-security/2024/03/29/4
+    type: postmortem
+    source: oss-security (Andres Freund)
+    checked: 2026-11-25
+status: published
+reviewed_by_owner: false
