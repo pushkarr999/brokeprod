@@ -1,0 +1,208 @@
+id: kaminsky-dns-cache-poisoning-2008
+title: Kaminsky DNS Cache Poisoning
+tagline: A flaw in DNS itself let attackers forge the internet's address book. The fix was patched in secret across vendors on one day.
+date: 2008-07-08
+date_precision: day
+type: vulnerability
+companies: [ISC (BIND), Microsoft, Cisco]
+technologies: [DNS, UDP, Cache poisoning, DNSSEC]
+root_causes: [insecure defaults, injection / unsafe parsing]
+severity: 4
+difficulty: advanced
+depth_quick: |
+  In 2008, security researcher **Dan Kaminsky** found a way to trick the internet's address book, **DNS**, into giving out fake answers.
+
+  When your computer asks "where is example.com?", a DNS server (resolver) asks around and **remembers (caches)** the answer. Kaminsky showed attackers could flood a resolver with forged replies and get one accepted, a **cache poisoning** attack. After that, everyone using that resolver would be sent to the attacker's server for a real website, email system or login page.
+
+  The flaw was in how DNS itself worked, so it affected many vendors' software. They worked together **in secret** and released patches on the same day, **8 July 2008**. Details leaked about two weeks later.
+
+  **The lesson:** protocols that rely on guessable numbers for security will eventually be guessed. Add randomness, or better, signatures (DNSSEC).
+depth_engineer: |
+  **How a resolver accepts answers.** A resolver sends a UDP query with a **16-bit transaction ID** and accepts the first reply that matches the ID (and the question). If an attacker can send a forged reply with the right ID before the real one arrives, the resolver caches the forgery.
+
+  **Weaknesses CERT listed (VU#800113):**
+  - **Small transaction ID space:** 16 bits, so on average **32,768** guesses if the ID is truly random. Some implementations had weak randomness.
+  - **Multiple outstanding identical queries:** these enable a "birthday attack", raising the odds of a match.
+  - **Fixed source port:** many resolvers used one port for all queries (sometimes 53/udp), so the port added no extra guessing.
+
+  **Kaminsky's trick.** Normally, once `www.example.com` is cached, an attacker has to wait for the TTL to expire before trying again. Kaminsky avoided that by asking about **random sibling names** like `83.example.com`, which are never cached. Each lookup is a fresh chance to race a forged reply, and the forged reply can include **referral information for the target domain itself**. With many sibling names in a row, the attacker gets endless attempts.
+
+  **The fix.** **Source port randomisation**: send each query from a random UDP port, adding roughly **16 more bits** the attacker must guess. That's a mitigation within the current protocol. CERT noted that only protocol changes such as **DNSSEC** can fully prevent poisoning. NAT/PAT devices that rewrite ports can undo the randomisation.
+
+  **Interview takeaway:** unauthenticated UDP protocols rely on unpredictability; maximise entropy and move towards cryptographic authentication.
+depth_deep: |
+  ### Timeline
+
+  - **1999:** Dan Bernstein (djbdns) had already reported the small transaction ID problem; djbdns used source port randomisation (Wikipedia).
+  - **Early 2008:** Kaminsky discovers a practical, fast way to poison most caching resolvers (Wikipedia).
+  - **8 July 2008:** coordinated patches released by many DNS vendors. CVE-2008-1447 published (NVD); CERT VU#800113 issued.
+  - **21 July 2008:** details leak before Kaminsky's planned 30-day embargo. They are pulled down but mirrored (Wikipedia).
+  - **August 2008:** Kaminsky presents at Black Hat (Wikipedia).
+
+  ### Who was affected
+
+  NVD's CVE-2008-1447 names **BIND 8 and 9** before specific patched versions, **Microsoft DNS** in Windows 2000 SP4, XP SP2/SP3 and Server 2003 SP1/SP2, and "other implementations." Wikipedia notes djbdns, PowerDNS, MaraDNS, Secure64 and Unbound were not vulnerable. CERT stresses caching resolvers, open or not, were most at risk, and stub resolvers too.
+
+  ### Impact of a successful attack (CERT)
+
+  > "An attacker with the ability to conduct a successful cache poisoning attack can cause a nameserver's clients to contact the incorrect, and possibly malicious, hosts for particular services. Consequently, web traffic, email, and other important network data can be redirected to systems under the attacker's control."
+
+  Wikipedia adds examples: website impersonation, email interception, and abusing "Forgot my password" flows.
+
+  ### CERT's recommended mitigations
+
+  1. Patch nameservers and stub resolvers to randomise source ports per query.
+  2. Restrict who can ask for recursion. This limits exposure but doesn't stop attackers on authorised hosts.
+  3. Watch for NAT/PAT devices that reduce port randomness.
+  4. Long term: protocol changes such as DNSSEC.
+
+  ### The disclosure debate
+
+  Kaminsky coordinated in secret with vendors and delayed full details. Wikipedia notes he drew some backlash from the security community for not disclosing immediately. It's a frequently cited example of multi-vendor coordinated disclosure.
+
+  ### Severity
+
+  NVD rates CVE-2008-1447 at CVSS 3.1 base score **6.8**.
+replay_steps:
+  - order: 1
+    time: Normal
+    component: Resolver
+    component_kind: dns
+    state: healthy
+    caption: A caching resolver sends UDP queries with a 16-bit ID, often from a fixed port, and caches the first matching reply.
+    connections: [Authoritative server]
+  - order: 2
+    time: Attack
+    component: Attacker
+    component_kind: attacker
+    state: compromised
+    caption: The attacker makes the resolver look up random sibling names like 83.example.com that are never cached.
+    connections: [Resolver]
+    quick: true
+  - order: 3
+    time: Attack
+    component: Attacker
+    component_kind: attacker
+    state: compromised
+    caption: For each lookup, the attacker floods forged replies guessing the transaction ID. Each forgery carries a referral for the real domain.
+    connections: [Resolver]
+  - order: 4
+    time: Attack
+    component: Resolver
+    component_kind: dns
+    state: compromised
+    caption: One forged reply wins the race. The resolver caches attacker-chosen records for the target domain.
+    connections: [Users]
+    quick: true
+  - order: 5
+    time: After poisoning
+    component: Users
+    component_kind: user
+    state: compromised
+    caption: Everyone using that resolver is sent to the attacker's servers for web, email or login traffic.
+    connections: []
+  - order: 6
+    time: Jul 8, 2008
+    component: Resolver
+    component_kind: dns
+    state: recovering
+    caption: Coordinated patches add per-query source port randomisation, about 16 more bits for attackers to guess.
+    connections: [Authoritative server]
+    quick: true
+  - order: 7
+    time: Long term
+    component: Authoritative server
+    component_kind: dns
+    state: healthy
+    caption: DNSSEC lets resolvers verify signed answers, the full fix CERT pointed to.
+    connections: [Resolver]
+    quick: true
+impact:
+  affected: Most caching DNS resolvers and many stub resolvers, including BIND 8/9 and Microsoft DNS; some implementations (djbdns, PowerDNS, Unbound and others) were not vulnerable.
+  duration: Disclosed with coordinated patches on 8 July 2008; details leaked on 21 July 2008; exposure lasted until each resolver was patched.
+  cost: not disclosed
+lessons:
+  - Security that depends on guessing a small number (16 bits) is fragile; add entropy wherever possible.
+  - Attackers find ways to get unlimited attempts; sibling names bypassed TTL protection.
+  - Coordinated disclosure can patch a whole ecosystem at once.
+  - Mitigations within a weak protocol help, but cryptographic authentication (DNSSEC) is the real fix.
+interview_questions:
+  - type: security
+    question: Explain how DNS cache poisoning works and how Kaminsky's 2008 technique made it practical.
+    model_answer: |
+      Resolvers accept the first UDP reply matching the transaction ID and question. An attacker who forges a reply with the correct 16-bit ID before the real one arrives gets it cached. Previously, once a name was cached the attacker had to wait for the TTL to expire. Kaminsky queried random, uncached sibling names (like 83.example.com), so every query was a new race, and the forged reply included referral records for the real domain. That gave unlimited fast attempts. Mitigation: source port randomisation (about 16 more bits), restricting recursion, and ultimately DNSSEC.
+    key_points:
+      - First matching reply wins
+      - 16-bit transaction ID is guessable
+      - Sibling-name trick bypasses TTL
+      - Port randomisation and DNSSEC
+  - type: behavioural
+    question: You discover a vulnerability that affects many vendors and the protocol itself. How would you handle disclosure?
+    model_answer: |
+      Coordinate before going public: contact a coordinator like CERT/CC, bring in major vendors under embargo, agree a single release date so patches ship together, and prepare clear guidance for operators. Plan for leaks; Kaminsky's details leaked about two weeks after the patches. Balance the time vendors need against the risk of independent discovery, and publish full details once patches are widely available.
+    key_points:
+      - Use a coordinator (CERT/CC)
+      - Embargo and a simultaneous release
+      - Operator guidance
+      - Plan for leaks
+  - type: system design
+    question: You run a recursive DNS resolver for a large network. What would you do to protect it against cache poisoning?
+    model_answer: |
+      Use well-maintained resolver software with random transaction IDs and per-query source port randomisation, and make sure NAT or firewalls don't undo that randomisation. Restrict recursion to your own clients rather than running an open resolver. Enable DNSSEC validation so forged answers fail signature checks. Monitor for unusual volumes of unmatched responses. Keep the software patched.
+    key_points:
+      - Random IDs and source ports
+      - Check NAT doesn't reduce randomness
+      - No open recursion
+      - DNSSEC validation and monitoring
+quiz:
+  - question: How large is the DNS transaction ID field?
+    options:
+      - 8 bits
+      - 16 bits
+      - 64 bits
+      - 128 bits
+    answer: 1
+    explanation: CERT notes a 16-bit ID means about 32,768 guesses on average if it's truly random.
+  - question: What trick let Kaminsky's attack bypass the TTL defence?
+    options:
+      - Attacking at night
+      - Querying random, uncached sibling names so every lookup was a fresh chance to inject records for the target
+      - Using IPv6 only
+      - Guessing the admin password
+    answer: 1
+    explanation: Unique names like 83.example.com had no cache entry, so each one gave a new race.
+  - question: What was the main patch released on 8 July 2008?
+    options:
+      - Turning off DNS caching
+      - Source port randomisation for each query
+      - Switching DNS to TCP only
+      - Doubling the TTL
+    answer: 1
+    explanation: Random source ports add about 16 bits an attacker must also guess.
+  - question: According to CERT, what can fully prevent cache poisoning?
+    options:
+      - Bigger servers
+      - Protocol changes such as DNSSEC
+      - Restricting recursion alone
+      - Faster internet links
+    answer: 1
+    explanation: Port randomisation reduces success chances by orders of magnitude, but only DNSSEC-style authentication fully prevents it.
+go_deeper:
+  - title: Dan Kaminsky — Flaw in DNS
+    url: https://en.wikipedia.org/wiki/Dan_Kaminsky
+    type: article
+    source: Wikipedia
+    checked: 2026-11-25
+sources:
+  - title: "VU#800113 — Multiple DNS implementations vulnerable to cache poisoning"
+    url: https://www.kb.cert.org/vuls/id/800113
+    type: advisory
+    source: CERT/CC
+    checked: 2026-11-25
+  - title: CVE-2008-1447 Detail
+    url: https://nvd.nist.gov/vuln/detail/cve-2008-1447
+    type: advisory
+    source: NIST National Vulnerability Database
+    checked: 2026-11-25
+status: published
+reviewed_by_owner: false

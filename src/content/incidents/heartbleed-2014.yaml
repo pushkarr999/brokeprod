@@ -1,0 +1,207 @@
+id: heartbleed-2014
+title: Heartbleed (CVE-2014-0160)
+tagline: A missing length check let anyone ask an OpenSSL server to echo back up to 64 KB of its memory, private keys included.
+date: 2014-04-07
+date_precision: day
+type: vulnerability
+companies: [OpenSSL, Google, Codenomicon]
+technologies: [OpenSSL, TLS, C, Memory safety]
+root_causes: [memory safety, unpatched flaw]
+severity: 5
+difficulty: beginner
+depth_quick: |
+  On 7 April 2014, the world learned about **Heartbleed**, a bug in **OpenSSL**, the software that secures a huge share of the web's encrypted (HTTPS) connections.
+
+  TLS has a "heartbeat" feature: one side sends a message like "say back these 5 letters: HELLO" to check the connection is alive. OpenSSL trusted the number the sender claimed instead of checking the real message length. An attacker could send "say back these 64,000 letters: HI", and the server would send back **HI plus whatever happened to be next in its memory**.
+
+  That memory could hold passwords, session cookies, and even the server's **private key**. Around **17% of trusted secure web servers** (about half a million) were thought to be vulnerable.
+
+  **The lesson:** never trust a length that comes from the network. Check it against what you actually received.
+depth_engineer: |
+  **The feature.** RFC 6520 (February 2012) added the **Heartbeat Extension** to TLS and DTLS to keep connections alive without renegotiating. A heartbeat request carries a payload and a **payload length**; the peer must echo the payload back.
+
+  **The bug.** OpenSSL allocated the response buffer and copied data based on the **length field in the request**, "without regard to the actual size of that message's payload" (Wikipedia). There was no bounds check, so a request claiming a big length with a tiny payload made OpenSSL read past the payload into adjacent heap memory. That's a **buffer over-read** of up to **64 KB** per heartbeat, repeatable as often as the attacker likes.
+
+  **What leaked.** heartbleed.com grouped it into **primary key material** (server private keys), **secondary key material** (user credentials), **protected content** and **collateral** (memory addresses and the like). With the private key, an attacker could impersonate the server, or decrypt previously recorded traffic if the connection didn't use **perfect forward secrecy**. It worked against **servers and clients**, and exploitation left little trace in normal logs.
+
+  **Versions.** OpenSSL **1.0.1 through 1.0.1f**. The bug was introduced in December 2011 and released in 1.0.1 on 14 March 2012. The fix, **1.0.1g**, came out on 7 April 2014 and silently discards heartbeat requests whose claimed length exceeds the record.
+
+  **Discovery.** Found independently by **Neel Mehta** of Google's security team (reported to OpenSSL on 1 April 2014) and by **Codenomicon**, which named it and launched heartbleed.com.
+
+  **Interview takeaway:** validate attacker-controlled lengths, use fuzzing and robustness tests, and remember that patching isn't enough. Keys and certificates had to be rotated and revoked.
+depth_deep: |
+  ### Timeline
+
+  - **2011:** Robin Seggelmann implements the Heartbeat Extension for OpenSSL. An OpenSSL core developer reviews it (Wikipedia).
+  - **December 2011:** the bug enters OpenSSL's code (heartbleed.com).
+  - **14 March 2012:** OpenSSL 1.0.1 ships with the bug. Heartbleed.com notes rapid adoption, partly because 1.0.1 brought TLS 1.1 and 1.2.
+  - **1 April 2014, 11:09 UTC:** Neel Mehta privately reports it to OpenSSL (Wikipedia, citing OpenSSL's Mark J. Cox). Codenomicon finds it independently around 3 April.
+  - **7 April 2014:** fix applied and **OpenSSL 1.0.1g** released. CVE-2014-0160 published (NVD).
+  - **8 April 2014:** the Canada Revenue Agency says about 900 social insurance numbers were stolen through Heartbleed during a 6-hour window (Wikipedia).
+  - **11 April 2014:** per Netcraft, about 30,000 of 500,000+ possibly compromised certificates had been reissued, and fewer revoked (Wikipedia).
+  - **24 April 2014:** the Linux Foundation announces the **Core Infrastructure Initiative** to fund critical open-source projects such as OpenSSL (Wikipedia).
+  - **21 June 2014:** 309,197 public web servers still vulnerable (Wikipedia).
+  - **August 2014:** Community Health Systems discloses a breach of 4.5 million patient records, enabled by Heartbleed (Wikipedia).
+  - **4 May 2022:** added to CISA's Known Exploited Vulnerabilities catalogue (NVD).
+
+  ### The flaw in one sentence
+
+  > "The (1) TLS and (2) DTLS implementations in OpenSSL 1.0.1 before 1.0.1g do not properly handle Heartbeat Extension packets, which allows remote attackers to obtain sensitive information from process memory via crafted packets that trigger a buffer over-read, as demonstrated by reading private keys." (NVD)
+
+  ### Why it hit so hard
+
+  - OpenSSL was everywhere, including in Debian Wheezy, Ubuntu 12.04.4 LTS, CentOS 6.5 and Fedora 18 (heartbleed.com).
+  - It was hard to detect exploitation after the fact.
+  - Recovery meant more than patching: revoke and reissue certificates, rotate keys, and reset user passwords and sessions.
+
+  ### The funding question
+
+  The author said he missed validating a length variable, and that OpenSSL "is not reviewed by enough people" (Wikipedia). Heartbleed became the defining example of critical internet infrastructure maintained by very few people. David A. Wheeler argued that thorough robustness testing (checking that invalid inputs fail) would have been the most efficient way to catch it.
+
+  ### Severity
+
+  NVD rates CVE-2014-0160 at CVSS 3.1 base score **7.5**.
+replay_steps:
+  - order: 1
+    time: Mar 2012
+    component: OpenSSL 1.0.1
+    component_kind: package
+    state: degraded
+    caption: OpenSSL ships the Heartbeat Extension with no check that the claimed payload length matches the real one.
+    connections: [Web servers]
+  - order: 2
+    time: 2012–2014
+    component: Web servers
+    component_kind: server
+    state: degraded
+    caption: Distributions adopt 1.0.1 quickly for TLS 1.2. About 17% of trusted HTTPS servers end up vulnerable.
+    connections: []
+  - order: 3
+    time: Attack
+    component: Attacker
+    component_kind: attacker
+    state: compromised
+    caption: The attacker sends a heartbeat with a 1-byte payload but claims a length of up to 64 KB.
+    connections: [Web servers]
+    quick: true
+  - order: 4
+    time: Attack
+    component: Web servers
+    component_kind: server
+    state: compromised
+    caption: OpenSSL copies 64 KB starting at the payload, echoing back adjacent heap memory with keys, cookies and passwords.
+    connections: [Attacker]
+    quick: true
+  - order: 5
+    time: Apr 1, 2014
+    component: OpenSSL 1.0.1
+    component_kind: package
+    state: degraded
+    caption: Google's Neel Mehta privately reports the bug. Codenomicon finds it independently days later.
+    connections: []
+  - order: 6
+    time: Apr 7, 2014
+    component: OpenSSL 1.0.1
+    component_kind: package
+    state: recovering
+    caption: Version 1.0.1g adds the bounds check and is released with the public disclosure.
+    connections: [Web servers]
+    quick: true
+  - order: 7
+    time: Weeks after
+    component: Users
+    component_kind: user
+    state: recovering
+    caption: Sites patch, reissue certificates, rotate keys and ask users to change passwords. Some, like the Canada Revenue Agency, were exploited first.
+    connections: []
+    quick: true
+impact:
+  affected: Servers and clients using OpenSSL 1.0.1–1.0.1f; around 17% (about half a million) of trusted secure web servers at disclosure. Known exploitation included the Canada Revenue Agency and Community Health Systems.
+  duration: Vulnerable code was in released OpenSSL for about two years (March 2012 to April 2014); hundreds of thousands of servers stayed unpatched months later.
+  cost: not disclosed
+lessons:
+  - Never trust a length field from the network; check it against the bytes actually received.
+  - Memory-unsafe code handling untrusted input needs fuzzing and robustness tests.
+  - Patching isn't enough after a key-leaking bug; revoke certificates, rotate keys, reset sessions.
+  - Perfect forward secrecy limits damage when long-term keys leak.
+  - Critical open-source infrastructure needs funding and reviewers.
+interview_questions:
+  - type: security
+    question: Explain the Heartbleed bug at the code level and how you would prevent this class of vulnerability.
+    model_answer: |
+      The heartbeat handler read a payload length from the request and copied that many bytes into the response, without checking it against the actual record length. A tiny payload with a claimed length of 64 KB caused a buffer over-read that leaked adjacent heap memory. The fix was a bounds check that discards requests where the claimed length exceeds the record. Prevention: validate all length fields from untrusted input, use safer abstractions or memory-safe languages for parsers, fuzz protocol handlers, write robustness tests that confirm invalid input is rejected, and minimise the attack surface by disabling rarely needed features like heartbeat.
+    key_points:
+      - Trusted attacker-supplied length, so a buffer over-read
+      - Bounds check fix
+      - Fuzzing and robustness testing
+      - Memory-safe parsing and reduced attack surface
+  - type: system design
+    question: A critical bug may have leaked your servers' TLS private keys. Walk through your incident response.
+    model_answer: |
+      Patch first so no more leaks happen. Assume the keys are compromised: generate new key pairs, get new certificates, and revoke the old ones. Rotate other secrets that may have been in memory (session tokens, API keys, database credentials) and invalidate user sessions; prompt password resets where appropriate. Check whether you used forward secrecy, which determines whether recorded past traffic is exposed. Communicate with users and track remaining vulnerable hosts with scanning. Heartbleed showed many sites patched but never revoked certificates.
+    key_points:
+      - Patch, then rotate keys and revoke certificates
+      - Rotate other in-memory secrets and sessions
+      - Assess forward secrecy for past traffic
+      - Scan for stragglers and communicate
+  - type: behavioural
+    question: Heartbleed was in widely used open-source software with few maintainers. How should a company that depends on such projects manage that risk?
+    model_answer: |
+      Keep an inventory of critical dependencies (an SBOM) and assess their health: maintainer count, funding, security process. Contribute back with code review, fuzzing infrastructure, funding or staff time; the Core Infrastructure Initiative was the industry's response to Heartbleed. Subscribe to security advisories and have a fast patching pipeline. Reduce exposure by disabling unused features.
+    key_points:
+      - Dependency inventory and health assessment
+      - Contribute funding, review and fuzzing
+      - Fast patch pipeline
+      - Disable unused features
+quiz:
+  - question: What did the Heartbleed bug allow an attacker to do?
+    options:
+      - Run code on the server as root
+      - Read up to 64 KB of the target's memory per heartbeat request
+      - Crash every server permanently
+      - Change website content
+    answer: 1
+    explanation: It was a buffer over-read that leaked adjacent memory, potentially including private keys and passwords.
+  - question: What was the root coding mistake?
+    options:
+      - Using a weak cipher
+      - Trusting the payload length field in the request without checking the real payload size
+      - Storing passwords in plain text
+      - A race condition in threads
+    answer: 1
+    explanation: OpenSSL used the attacker-supplied length to decide how much to copy back.
+  - question: Which OpenSSL version fixed Heartbleed?
+    options:
+      - 1.0.1
+      - 1.0.1f
+      - 1.0.1g
+      - 0.9.8
+    answer: 2
+    explanation: 1.0.1 through 1.0.1f were vulnerable; 1.0.1g, released on 7 April 2014, fixed it.
+  - question: Why was patching alone not enough?
+    options:
+      - The patch was buggy
+      - Secrets such as private keys may already have leaked, so certificates and keys had to be revoked and reissued
+      - Patching required new hardware
+      - Users had to reinstall browsers
+    answer: 1
+    explanation: Patching stops new leaks, but anything already leaked stays compromised until rotated.
+go_deeper:
+  - title: Heartbleed
+    url: https://en.wikipedia.org/wiki/Heartbleed
+    type: article
+    source: Wikipedia
+    checked: 2026-11-25
+sources:
+  - title: The Heartbleed Bug
+    url: https://heartbleed.com/
+    type: report
+    source: Codenomicon / Synopsys
+    checked: 2026-11-25
+  - title: CVE-2014-0160 Detail
+    url: https://nvd.nist.gov/vuln/detail/cve-2014-0160
+    type: advisory
+    source: NIST National Vulnerability Database
+    checked: 2026-11-25
+status: published
+reviewed_by_owner: false
