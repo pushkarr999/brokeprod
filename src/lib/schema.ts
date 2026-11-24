@@ -5,13 +5,16 @@ import {
 
 const nonEmpty = z.string().trim().min(1);
 const isoDay = /^\d{4}-\d{2}-\d{2}$/;
+// YAML parsers may turn unquoted 2024-01-31 into a Date; normalise back to a string.
+const dateString = (re: RegExp) =>
+  z.preprocess((v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v), z.string().regex(re));
 
 const link = z.object({
   title: nonEmpty,
   url: z.string().url(),
   type: z.enum(LINK_TYPES),
   source: nonEmpty, // publication / site name
-  checked: z.string().regex(isoDay), // date the URL last returned HTTP 200
+  checked: dateString(isoDay), // date the URL last returned HTTP 200
 });
 
 export const replayStep = z.object({
@@ -30,7 +33,7 @@ export const incidentSchema = z
     id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
     title: nonEmpty,
     tagline: nonEmpty.max(140), // one-line hook for cards and social
-    date: z.string().regex(/^\d{4}-\d{2}(-\d{2})?$/),
+    date: dateString(/^\d{4}-\d{2}(-\d{2})?$/),
     date_precision: z.enum(['day', 'month']),
     type: z.enum(INCIDENT_TYPES),
     companies: z.array(nonEmpty).min(1),
