@@ -1,0 +1,211 @@
+id: aws-s3-us-east-1-2017
+title: AWS S3 Outage (us-east-1)
+tagline: One mistyped input to a playbook command removed far more S3 servers than intended, and much of the internet stalled.
+date: 2017-02-28
+date_precision: day
+type: outage
+companies: [Amazon Web Services]
+technologies: [AWS S3, EC2, EBS, Lambda, Operational tooling]
+root_causes: [operator mistake, dependency cascade]
+severity: 4
+difficulty: beginner
+depth_quick: |
+  On 28 February 2017, Amazon S3, the storage service behind a huge number of websites and apps, stopped working in AWS's main US East region for about four hours.
+
+  An engineer was fixing a slow billing system and ran a standard command to remove **a few** servers. One input was typed wrong, and the command removed **a lot** of servers, including ones that run S3's core "where is every file?" index.
+
+  Those systems had to fully restart. They hadn't been restarted in years, and S3 had grown enormously, so the restart and safety checks took hours. Other AWS services that depend on S3 broke too. Even AWS's own status page couldn't be updated, because it depended on S3.
+
+  **The lesson:** tools should refuse to do dangerous things quickly, even when a human asks.
+depth_engineer: |
+  **The trigger (9:37 AM PST).** The S3 team was debugging slow progress in the S3 billing system. An authorised engineer, following an established playbook, ran a command to remove a small number of servers from a billing-related subsystem. **One input was entered incorrectly** and a much larger set of servers was removed.
+
+  **What was removed.** The removed servers supported two critical subsystems:
+  - **Index subsystem:** metadata and location of *every* object in the region. Needed for GET, LIST, PUT and DELETE.
+  - **Placement subsystem:** allocates storage for new objects (PUT). Depends on the index.
+
+  Losing that much capacity meant both needed a **full restart**, and S3 couldn't serve requests while they restarted.
+
+  **Why recovery was slow.** S3 was designed to tolerate losing significant capacity, but AWS hadn't **completely restarted** these subsystems in its larger regions "for many years". After massive growth, restarting and validating metadata integrity took longer than expected.
+  - **12:26 PM:** index serving GET, LIST and DELETE again.
+  - **1:18 PM:** index fully recovered.
+  - **1:54 PM:** placement recovered. S3 operating normally.
+
+  **Blast radius.** The S3 console, **EC2 new instance launches**, **EBS volumes** restoring from S3 snapshots, and **Lambda** were all affected. The **AWS Service Health Dashboard** admin console depended on S3, so AWS used Twitter and a banner until 11:37 AM.
+
+  **Fixes.** The tool now removes capacity more slowly and **refuses to take any subsystem below its minimum required capacity**. Other tools were audited for similar safety checks. Index partitioning into smaller **cells** was moved up to start immediately. The status dashboard now runs across multiple regions.
+
+  **Interview takeaway:** guardrails belong in the tool, not in human care; rarely exercised recovery paths get slow; and your status page must not depend on what it reports on.
+depth_deep: |
+  ### Timeline (PST, from AWS's post-event summary)
+
+  - **9:37 AM:** a playbook command meant to remove a few billing-subsystem servers is run with one input wrong. Servers supporting the index and placement subsystems are removed. Both need full restarts, and S3 in US-EAST-1 can't serve requests.
+  - **9:37 AM onward:** dependent services fail: S3 console, EC2 launches, EBS volumes needing S3 snapshot data, Lambda.
+  - **Until 11:37 AM:** AWS can't update individual service status on its Service Health Dashboard because the admin console depends on S3. Status goes out via @AWSCloud on Twitter and banner text.
+  - **12:26 PM:** the index subsystem has enough capacity to serve GET, LIST and DELETE.
+  - **1:18 PM:** the index subsystem is fully recovered.
+  - **1:54 PM:** the placement subsystem is recovered, so PUT works and S3 is normal. Other services work through backlogs.
+
+  ### The design assumption that didn't hold
+
+  > "S3 subsystems are designed to support the removal or failure of significant capacity with little or no customer impact... While this is an operation that we have relied on to maintain our systems since the launch of S3, we have not completely restarted the index subsystem or the placement subsystem in our larger regions for many years."
+
+  Removing capacity was routine. A **full cold restart** at modern scale was not, so it had never been timed or rehearsed at that size.
+
+  ### Changes AWS made
+
+  1. **Safer tooling:** "the tool used allowed too much capacity to be removed too quickly." It was changed to remove capacity more slowly and block removals below a subsystem's minimum required capacity.
+  2. **Audit:** other operational tools checked for similar safety checks.
+  3. **Cells:** AWS explains that splitting services into small partitions ("cells") limits blast radius and makes recovery testable. Further partitioning of the index subsystem, planned for later in the year, began immediately.
+  4. **Status page independence:** the SHD administration console now runs across multiple AWS regions.
+
+  ### Why it's a classic
+
+  It's a clear example of how a single human input plus a tool without limits plus an unrehearsed recovery path leads to a long outage, made worse by hidden dependencies, including the status page.
+replay_steps:
+  - order: 1
+    time: "9:37 AM"
+    component: Playbook command
+    component_kind: config
+    state: failing
+    caption: An engineer runs an established command to remove a few billing servers. One input is mistyped.
+    connections: [S3 index subsystem, S3 placement subsystem]
+    quick: true
+  - order: 2
+    time: "9:37 AM"
+    component: S3 index subsystem
+    component_kind: database
+    state: down
+    caption: Far too much capacity is removed. The index, which tracks where every object lives, needs a full restart.
+    connections: [S3 API]
+    quick: true
+  - order: 3
+    time: "9:37 AM"
+    component: S3 placement subsystem
+    component_kind: server
+    state: down
+    caption: Placement, which allocates space for new objects and depends on the index, also needs a restart.
+    connections: [S3 API]
+  - order: 4
+    time: "9:37 AM"
+    component: S3 API
+    component_kind: cloud_region
+    state: down
+    caption: GET, LIST, PUT and DELETE all fail in US-EAST-1.
+    connections: [EC2 and Lambda, Status dashboard, Websites and apps]
+  - order: 5
+    time: "9:37 AM"
+    component: EC2 and Lambda
+    component_kind: server
+    state: failing
+    caption: New EC2 launches, EBS restores from snapshots and Lambda break because they rely on S3.
+    connections: [Websites and apps]
+  - order: 6
+    time: Until 11:37 AM
+    component: Status dashboard
+    component_kind: server
+    state: down
+    caption: AWS can't update its own status page because its admin console depends on S3. Updates go out on Twitter.
+    connections: []
+    quick: true
+  - order: 7
+    time: "12:26 PM"
+    component: S3 index subsystem
+    component_kind: database
+    state: recovering
+    caption: After hours of restarting and integrity checks at a scale never rehearsed, reads and deletes come back.
+    connections: [S3 API]
+  - order: 8
+    time: "1:54 PM"
+    component: S3 placement subsystem
+    component_kind: server
+    state: healthy
+    caption: Placement recovers, so PUT works again and S3 is fully operational.
+    connections: [S3 API]
+    quick: true
+  - order: 9
+    time: After
+    component: Websites and apps
+    component_kind: user
+    state: recovering
+    caption: Dependent services work through their backlogs.
+    connections: []
+impact:
+  affected: All S3 API users in US-EAST-1 plus dependent AWS services (S3 console, EC2 new launches, EBS snapshot restores, Lambda) and the many sites built on them.
+  duration: About 4 hours 17 minutes (9:37 AM to 1:54 PM PST) for S3, longer for services with backlogs.
+  cost: not disclosed
+lessons:
+  - Build guardrails into tools; refuse operations that would take a system below its minimum safe capacity.
+  - Rate-limit destructive operations so mistakes can be caught before they complete.
+  - Rehearse cold restarts at real scale; untested recovery paths are slow.
+  - Partition services into cells to limit blast radius and make recovery testable.
+  - Your status page must not depend on the system it reports on.
+interview_questions:
+  - type: system design
+    question: How would you design operational tooling so that a single typo can't take down a critical service, as happened with S3 in 2017?
+    model_answer: |
+      Put safety in the tool. Validate inputs against expected scope ("you're removing 40% of the index fleet; expected under 1%"). Enforce hard minimum-capacity floors per subsystem, as AWS added. Rate-limit removals so they happen gradually and can be stopped. Show a dry-run preview with explicit confirmation for anything above a threshold, and require a second person for large changes. Log everything and make undo easy. Then audit every other tool for the same pattern.
+    key_points:
+      - Minimum-capacity floors enforced by the tool
+      - Slow, rate-limited destructive operations
+      - Dry runs and blast-radius previews
+      - Two-person approval above thresholds
+  - type: system design
+    question: What is cell-based architecture and how does it reduce the impact of incidents like the S3 2017 outage?
+    model_answer: |
+      A cell is an independent, complete copy of a service that serves a subset of customers or keys. Failures, bad deploys and restarts affect one cell instead of the whole region. Because each cell has a bounded size, recovery procedures such as cold restarts can be tested and timed realistically. AWS noted the index subsystem took longer than expected to restart because of growth, and reprioritised partitioning it into smaller cells. Trade-offs: routing complexity, cross-cell operations and more operational overhead.
+    key_points:
+      - Independent partitions serving subsets of traffic
+      - Limits blast radius
+      - Bounded size makes recovery testable
+      - Trade-offs in routing and operations
+  - type: behavioural
+    question: Your company's status page went down during an outage because it depended on the failing service. How would you prevent this, and how would you communicate meanwhile?
+    model_answer: |
+      Host the status page on independent infrastructure: different provider or region, with no dependencies on your core stack. AWS moved its dashboard admin console to run across multiple regions. Test it as part of disaster drills. Meanwhile, use pre-agreed fallback channels (social media, a banner, email to key customers) and say plainly that the usual page is impaired. Honest, frequent updates matter more than a polished format.
+    key_points:
+      - Independent infrastructure for status communication
+      - Include it in disaster drills
+      - Pre-planned fallback channels
+quiz:
+  - question: What triggered the S3 outage?
+    options:
+      - A power failure in Virginia
+      - An incorrectly entered input to a playbook command that removed too many servers
+      - A DDoS attack
+      - A failed software deploy
+    answer: 1
+    explanation: The command was meant to remove a small number of billing-subsystem servers, but one wrong input removed servers for the index and placement subsystems.
+  - question: Why did recovery take hours?
+    options:
+      - Engineers had to drive to the data centre
+      - These subsystems hadn't been fully restarted in large regions for years, and restart plus integrity checks at S3's new scale took longer than expected
+      - All data had to be restored from tape
+      - AWS waited for approval from management
+    answer: 1
+    explanation: Full restarts of the index and placement subsystems hadn't been done at that scale in years.
+  - question: Why couldn't AWS update its Service Health Dashboard at first?
+    options:
+      - The staff were locked out
+      - Its administration console depended on S3
+      - It was turned off for maintenance
+      - Legal review was required
+    answer: 1
+    explanation: The SHD admin console depended on S3, so AWS used Twitter and banner text until 11:37 AM PST.
+  - question: What safeguard did AWS add to the tool?
+    options:
+      - It now needs the CEO's approval
+      - It removes capacity more slowly and won't take a subsystem below its minimum required capacity
+      - It was deleted entirely
+      - It only runs at night
+    answer: 1
+    explanation: AWS modified the tool to remove capacity more slowly, added minimum-capacity safeguards, and audited other tools.
+go_deeper: []
+sources:
+  - title: Summary of the Amazon S3 Service Disruption in the Northern Virginia (US-EAST-1) Region
+    url: https://aws.amazon.com/message/41926/
+    type: postmortem
+    source: Amazon Web Services
+    checked: 2026-11-24
+status: published
+reviewed_by_owner: false

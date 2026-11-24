@@ -1,0 +1,210 @@
+id: ariane-5-flight-501-1996
+title: Ariane 5 Flight 501
+tagline: Code reused from Ariane 4 overflowed a 16-bit integer 37 seconds after launch, and the rocket destroyed itself.
+date: 1996-06-04
+date_precision: day
+type: outage
+companies: [European Space Agency, Arianespace, CNES]
+technologies: [Embedded systems, Ada, Inertial navigation, Exception handling]
+root_causes: [latent bug]
+severity: 4
+difficulty: beginner
+depth_quick: |
+  On 4 June 1996, the first Ariane 5 rocket launched from Kourou in French Guiana. About 37 seconds later it suddenly veered off course, broke up and self-destructed.
+
+  The cause was software. Ariane 5 reused navigation code from the older Ariane 4. Ariane 5 flew faster sideways early in flight, so one value got bigger than the old code ever expected. Converting it into a small 16-bit number **overflowed** and raised an error.
+
+  The error shut down the navigation computer. The backup ran the same code and had already shut down the same way. The main flight computer then read error data as if it were real flight data, and steered the rocket hard off course.
+
+  **The lesson:** reused code carries hidden assumptions. Test it against the new system's real conditions.
+depth_engineer: |
+  **What failed.** Ariane 5's Inertial Reference System (SRI, *Système de Référence Inertielle*) tells the on-board computer where the rocket is pointing. There were two SRI units for redundancy, both running the same software, much of it reused from Ariane 4.
+
+  **The overflow.** An alignment function computed a value called **BH (Horizontal Bias)**. This function was only useful before lift-off, but a requirement inherited from Ariane 4 kept it running for about 40 seconds into flight. Ariane 5's early trajectory had much higher horizontal velocity than Ariane 4's, so BH grew far larger than on Ariane 4. Converting BH from a **64-bit float to a 16-bit signed integer** overflowed and raised a hardware exception.
+
+  **Why it wasn't protected.** Programmers had added overflow protection to only **four of seven** critical variables. They wanted to keep the computer's workload under an 80% target, and relied on value ranges that were true for Ariane 4 but not Ariane 5.
+
+  **Why redundancy failed.** The specification said that on any detected exception the processor should stop. Both SRIs ran identical code on identical data, so the backup failed first and the active unit failed immediately after, at around **H0 + 36.7 seconds**.
+
+  **Why it crashed instead of degrading.** The failed active SRI sent a diagnostic bit pattern. The on-board computer interpreted it as flight data and commanded full nozzle deflection on the boosters and main engine. The angle of attack exceeded 20 degrees, the boosters started to separate, and the self-destruct system triggered correctly.
+
+  **Interview takeaway:** "halt on any exception" is a dangerous default for critical systems, and hardware redundancy doesn't protect you from a software bug.
+depth_deep: |
+  ### Timeline (from the Inquiry Board report)
+
+  - **Countdown:** launch held at H0−7 min because visibility criteria weren't met; conditions improved as forecast.
+  - **H0 = 09:33:59 local time (12:33:59 UT), 4 June 1996:** ignition of the Vulcain engine and two solid boosters; lift-off nominal.
+  - **Up to H0 + 36 s:** nominal behaviour.
+  - **~H0 + 36.7 s:** the backup Inertial Reference System fails, followed immediately by the active one.
+  - **Shortly after:** the solid boosters' nozzles swivel to their extreme position, then the Vulcain engine's, and the launcher veers abruptly.
+  - **~H0 + 37 s onward:** the vehicle breaks up; self-destruction is "correctly triggered by rupture of the links between the solid boosters and the core stage." It occurred at about 4,000 m altitude near the pad, scattering debris over about 12 km² of mangrove swamp and savanna.
+  - **Telemetry** was received on the ground until H0 + 42 s. Investigators recovered both SRIs from the debris, and the active unit's data proved very helpful.
+
+  ### Root cause chain
+
+  1. **Inherited requirement:** the alignment function kept running for about 40 seconds after lift-off. That was an Ariane 4 requirement; on Ariane 5 it "served no purpose after lift-off."
+  2. **Unchecked assumption:** the possible range of BH was never explicitly quantified for Ariane 5. A 16-bit range was assumed.
+  3. **Missing protection:** only four of seven variables were protected against operand overflow, to stay within an 80% CPU workload target.
+  4. **Specification:** "in the event of any detected exception the processor was to be stopped." The supplier followed the spec.
+  5. **Common-mode failure:** both SRI units ran the same software, so both stopped.
+  6. **Misinterpreted output:** diagnostic data was treated as attitude data.
+
+  ### Testing gaps
+
+  The Inquiry Board (chaired by Jacques-Louis Lions) found that the SRI specification and equipment-level tests "did not specifically include the Ariane 5 trajectory data," so the realignment function was never tested under simulated Ariane 5 flight conditions. System simulations used *simulated* SRI output, not the real unit. "Had the system been included, the failure could have been detected." Post-flight simulations with the real software and actual trajectory data reproduced the failure exactly.
+
+  ### Key quotes
+
+  > "The exception which occurred was not due to random failure but a design error. The exception was detected, but inappropriately handled because the view had been taken that software should be considered correct until it is shown to be at fault."
+
+  > "There is reason for concern that a software exception should be allowed, or even required, to cause a processor to halt while handling mission-critical equipment."
+
+  ### Aftermath
+
+  The payload, four Cluster satellites for magnetosphere research, was lost; replacement Cluster II satellites launched on Soyuz rockets in 2000. Static analysis of the Ariane code (written in Ada) afterwards is described as the first large-scale use of abstract interpretation. Wikipedia puts the loss at more than US$370 million.
+replay_steps:
+  - order: 1
+    time: Design time
+    component: Ariane 4 code
+    component_kind: code
+    state: healthy
+    caption: Navigation software from Ariane 4 is reused. It assumes horizontal velocity values that fit into 16 bits.
+    connections: [Inertial Reference (active), Inertial Reference (backup)]
+  - order: 2
+    time: H0
+    component: Launcher
+    component_kind: device
+    state: healthy
+    caption: Lift-off at 09:33:59 local time. Engines and boosters perform nominally.
+    connections: []
+    quick: true
+  - order: 3
+    time: H0 + 30 s
+    component: Inertial Reference (backup)
+    component_kind: server
+    state: degraded
+    caption: An alignment function that is useless after lift-off is still running. Its BH value climbs past anything Ariane 4 ever produced.
+    connections: []
+  - order: 4
+    time: H0 + 36.7 s
+    component: Inertial Reference (backup)
+    component_kind: server
+    state: down
+    caption: Converting BH from a 64-bit float to a 16-bit integer overflows. Per spec, the processor halts.
+    connections: [Inertial Reference (active)]
+    quick: true
+  - order: 5
+    time: H0 + 36.7 s
+    component: Inertial Reference (active)
+    component_kind: server
+    state: down
+    caption: The active unit runs identical code on identical data. It fails the same way immediately after.
+    connections: [On-board computer]
+    quick: true
+  - order: 6
+    time: H0 + 37 s
+    component: On-board computer
+    component_kind: server
+    state: failing
+    caption: It reads the failed unit's diagnostic bit pattern as real flight data and commands full nozzle deflection.
+    connections: [Launcher]
+  - order: 7
+    time: H0 + 37 s
+    component: Launcher
+    component_kind: device
+    state: failing
+    caption: The rocket veers sharply. Angle of attack exceeds 20 degrees and aerodynamic forces start tearing it apart.
+    connections: []
+  - order: 8
+    time: H0 + ~39 s
+    component: Launcher
+    component_kind: device
+    state: down
+    caption: Self-destruct triggers correctly at about 4,000 m. Debris falls over 12 km² near the pad.
+    connections: []
+    quick: true
+impact:
+  affected: The maiden Ariane 5 flight and its payload of four ESA Cluster science satellites.
+  duration: About 37 seconds from lift-off to loss of the vehicle; Ariane 5 was not recognised as reliable as Ariane 4 until 2007.
+  cost: More than US$370 million (per Wikipedia's summary of reporting).
+lessons:
+  - Reused code carries the assumptions of its old environment; re-validate ranges and requirements for the new one.
+  - Turn off code that has no purpose in the current phase. The fatal function only mattered before lift-off.
+  - '"Halt on any exception" can turn a recoverable fault into a total failure; prefer degrading gracefully with best estimates.'
+  - Identical redundant units fail together on a software bug. Redundancy needs diversity to help.
+  - Test with the real component and real operating data, not simulated outputs.
+interview_questions:
+  - type: debugging
+    question: Explain how an integer overflow can bring down a system that has full hardware redundancy, using Ariane 5 as the example.
+    model_answer: |
+      Ariane 5 converted a 64-bit float to a 16-bit signed integer. On Ariane 5's trajectory the value exceeded the 16-bit range, which raised an exception. The specification said to halt on any exception, so the navigation unit stopped. The redundant unit ran the same code with the same inputs, so it overflowed too. Hardware redundancy protects against random, independent faults; a design error is deterministic and common-mode. The fix is range analysis of every conversion, saturation or explicit handling instead of halting, and diversity where you rely on redundancy.
+    key_points:
+      - Narrowing conversion overflow (64-bit float to 16-bit int)
+      - Halt-on-exception policy turned an error into a total loss
+      - Common-mode failure defeats identical redundancy
+      - Range analysis and graceful degradation as fixes
+  - type: system design
+    question: You're designing error handling for a safety-critical component. When should it fail-stop, and when should it keep running in a degraded mode?
+    model_answer: |
+      Fail-stop makes sense when wrong output is worse than no output and something downstream can take over safely. For a component whose output is essential, like attitude data during flight, stopping removes the only source of truth. Better options are to keep providing a best estimate, clamp values, or flag outputs as low confidence. Downstream consumers must also be able to tell "error" from "data". Ariane's on-board computer treated a diagnostic pattern as flight data, so the interface itself needs a validity signal.
+    key_points:
+      - Choose fail-stop vs fail-operational based on consequences
+      - Essential outputs should degrade, not vanish
+      - Explicit validity or health flags on interfaces
+      - Never let diagnostics be mistaken for data
+  - type: behavioural
+    question: Tell me how you would approach reusing a well-proven component from an older system in a new product.
+    model_answer: |
+      "Proven" only means proven under the old conditions. I'd list the component's implicit assumptions (input ranges, timing, load, required behaviours) and check each against the new system. I'd remove or disable features the new system doesn't need, because unused code still runs and can still fail. Then I'd test it with the new system's real data and in integration, not just with stubs. Ariane 5's reused alignment code was never tested with Ariane 5 trajectory data.
+    key_points:
+      - Proven in the old context is not proven in the new one
+      - Inventory and re-check implicit assumptions
+      - Remove unneeded functionality
+      - Integration testing with real data
+quiz:
+  - question: What operation caused the exception in Ariane 5's navigation software?
+    options:
+      - Division by zero
+      - Converting a 64-bit floating point value to a 16-bit signed integer
+      - A null pointer dereference
+      - A buffer overflow from malformed telemetry
+    answer: 1
+    explanation: The BH (Horizontal Bias) value was too large to fit into a 16-bit signed integer, causing an operand overflow exception.
+  - question: Why didn't the backup Inertial Reference System save the flight?
+    options:
+      - It was disconnected before launch
+      - It ran the same software on the same data and failed for the same reason
+      - It was damaged by vibration
+      - It needed manual activation from the ground
+    answer: 1
+    explanation: The backup failed first and the active unit immediately after. Identical software means a common-mode failure.
+  - question: Why was the alignment function still running after lift-off?
+    options:
+      - A requirement inherited from Ariane 4 kept it running for about 40 seconds
+      - It was needed to steer the boosters
+      - An engineer forgot to remove a debug flag
+      - The launch was delayed, so its timer reset
+    answer: 0
+    explanation: The function served no purpose after lift-off on Ariane 5, but an Ariane 4 requirement kept it active for about 40 seconds of flight.
+  - question: Which testing gap did the Inquiry Board highlight?
+    options:
+      - The code was never compiled before flight
+      - Tests did not include Ariane 5 trajectory data, and system simulations used simulated SRI output instead of the real unit
+      - No unit tests existed for the flight software
+      - The rocket had never been fuelled before
+    answer: 1
+    explanation: The board said that including the real inertial system in simulation could have detected the failure. Post-flight simulations reproduced it exactly.
+go_deeper: []
+sources:
+  - title: "ARIANE 5 Flight 501 Failure: Report by the Inquiry Board"
+    url: https://esamultimedia.esa.int/docs/esa-x-1819eng.pdf
+    type: postmortem
+    source: European Space Agency
+    checked: 2026-11-24
+  - title: Ariane flight V88
+    url: https://en.wikipedia.org/wiki/Ariane_flight_V88
+    type: article
+    source: Wikipedia
+    checked: 2026-11-24
+status: published
+reviewed_by_owner: false

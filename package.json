@@ -1,0 +1,23 @@
+{
+  "name": "fault-line",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build && pagefind --site dist",
+    "preview": "astro preview",
+    "check": "astro check && node scripts/validate-incidents.mjs",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "astro": "^7.4.13",
+    "marked": "^18.3.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "js-yaml": "^5.5.0",
+    "pagefind": "^1.6.0",
+    "typescript": "^6.0.3"
+  }
+}
