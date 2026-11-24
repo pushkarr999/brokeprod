@@ -1,0 +1,199 @@
+id: snowflake-customer-breaches-2024
+title: Snowflake Customer Data Thefts
+tagline: Passwords stolen by malware years earlier, still valid and with no MFA, unlocked data warehouses at Ticketmaster, AT&T and others.
+date: 2024-06
+date_precision: month
+type: attack
+companies: [Snowflake, Mandiant, AT&T, Ticketmaster, Santander]
+technologies: [Cloud data warehouse, Infostealer malware, Multi-factor authentication, Network allow lists]
+root_causes: [stolen credentials, missing MFA]
+severity: 4
+difficulty: beginner
+depth_quick: |
+  In 2024, criminals stole huge amounts of data from companies that store it in **Snowflake**, a cloud data warehouse. Victims reportedly included **Ticketmaster**, **AT&T** (over 50 billion call records), **Santander Bank** and others.
+
+  Snowflake itself wasn't hacked. Investigators at **Mandiant** found every case they handled traced back to **stolen customer logins**. The passwords had been grabbed by **infostealer malware** on computers that weren't Snowflake's, sometimes contractors' laptops also used for gaming and pirated downloads. Some had been stolen as far back as **2020** and never changed.
+
+  The accounts didn't use **multi-factor authentication (MFA)** and didn't restrict where logins could come from, so a username and password were enough to log in and download data. The attackers then tried to **extort** the companies.
+
+  **The lesson:** in the cloud, your login *is* your perimeter. Use MFA, rotate credentials, and restrict access to trusted networks.
+depth_engineer: |
+  **Who and how (Mandiant).** Mandiant tracks the actor as **UNC5537**, financially motivated, "systematically compromising Snowflake customer instances using stolen customer credentials, advertising victim data for sale on cybercrime forums, and attempting to extort many of the victims."
+
+  **No platform breach.** "Mandiant's investigation has not found any evidence to suggest that unauthorized access to Snowflake customer accounts stemmed from a breach of Snowflake's enterprise environment. Instead, every incident Mandiant responded to associated with this campaign was traced back to compromised customer credentials."
+
+  **Three factors behind the success:**
+  1. **No MFA:** "successful authentication only required a valid username and password."
+  2. **Credentials never rotated:** some infostealer credentials were "still valid, in some cases years after they were stolen."
+  3. **No network allow lists:** instances accepted logins from anywhere, not just trusted locations.
+
+  **Credential sources.** Infostealer families including VIDAR, RISEPRO, REDLINE, RACOON STEALER, LUMMA and METASTEALER. At least **79.7%** of accounts used had prior credential exposure, and the earliest infection dated to **November 2020**.
+
+  **Contractor risk.** Several initial infections were on **contractor systems also used for personal activities, including gaming and pirated software**. One infected contractor laptop could give access across multiple client organisations, often with admin rights.
+
+  **Scale.** Mandiant and Snowflake notified about **165** potentially exposed organisations. Snowflake published detection and hardening guidance on 30 May 2024.
+
+  **Interview takeaway:** enforce MFA and network policies for SaaS data platforms, rotate credentials and watch infostealer feeds, and govern contractor devices.
+depth_deep: |
+  ### Timeline (Mandiant)
+
+  - **From November 2020:** infostealer infections capture Snowflake customer credentials. Many are never rotated.
+  - **April 2024:** Mandiant gets intelligence on database records from a victim's Snowflake instance and investigates. The account had no MFA.
+  - **22 May 2024:** with intelligence on a broader campaign, Mandiant contacts Snowflake and begins notifying potential victims.
+  - **30 May 2024:** Snowflake publishes detection and hardening guidance.
+  - **By publication (June 2024):** about 165 potentially exposed organisations notified; joint investigation with law enforcement.
+
+  ### Victims and data (Wikipedia)
+
+  Reported victims included AT&T, Ticketmaster/Live Nation, Santander Bank, LendingTree, Advance Auto Parts, Neiman Marcus and Bausch Health. Stolen data included personal information, medical prescriber DEA numbers, digital event tickets, and **over 50 billion AT&T call records**. Wikipedia notes the data was allegedly used for extortion by the ShinyHunters group.
+
+  ### Key finding
+
+  > "Every incident Mandiant responded to associated with this campaign was traced back to compromised customer credentials." (Mandiant)
+
+  ### The shared responsibility gap
+
+  Cloud providers secure the platform; customers secure their accounts. Here, platform security held, but customer accounts lacked MFA, network policies and credential hygiene. The incident prompted wide discussion about whether SaaS platforms should require MFA by default rather than leaving it optional.
+
+  ### Why infostealers matter
+
+  Mandiant notes stolen credentials were the fourth most notable initial intrusion vector in 2023 (10% of intrusions). Infostealers harvest saved browser passwords and session data, often from personal or unmanaged devices, and the logs are sold widely.
+replay_steps:
+  - order: 1
+    time: Since Nov 2020
+    component: Contractor laptops
+    component_kind: device
+    state: compromised
+    caption: Infostealer malware, often picked up from games or pirated software, steals saved Snowflake credentials.
+    connections: [Credential markets]
+    quick: true
+  - order: 2
+    time: 2020–2024
+    component: Credential markets
+    component_kind: attacker
+    state: compromised
+    caption: The credentials circulate in criminal markets. Many are never rotated by their owners.
+    connections: [UNC5537]
+  - order: 3
+    time: 2024
+    component: UNC5537
+    component_kind: attacker
+    state: compromised
+    caption: Attackers log in to customer Snowflake instances with just a username and password. No MFA and no network allow list.
+    connections: [Customer Snowflake instances]
+    quick: true
+  - order: 4
+    time: 2024
+    component: Customer Snowflake instances
+    component_kind: database
+    state: compromised
+    caption: They run reconnaissance and export large volumes of data, such as tickets, PII and billions of call records.
+    connections: [Victim companies]
+  - order: 5
+    time: Apr–May 2024
+    component: Mandiant and Snowflake
+    component_kind: user
+    state: recovering
+    caption: Mandiant spots stolen records, investigates, and with Snowflake notifies about 165 organisations.
+    connections: [Customer Snowflake instances]
+  - order: 6
+    time: May 30, 2024
+    component: Customer Snowflake instances
+    component_kind: database
+    state: recovering
+    caption: Snowflake publishes hardening guidance on MFA, network policies and credential rotation.
+    connections: []
+    quick: true
+  - order: 7
+    time: Mid-2024
+    component: Victim companies
+    component_kind: user
+    state: compromised
+    caption: Attackers extort victims and advertise data for sale. AT&T, Ticketmaster and others disclose breaches.
+    connections: []
+    quick: true
+impact:
+  affected: About 165 potentially exposed Snowflake customer organisations, including reported victims AT&T, Ticketmaster/Live Nation, Santander, LendingTree, Advance Auto Parts and Neiman Marcus; over 50 billion AT&T call records.
+  duration: Credentials exposed from as early as November 2020; the campaign was identified in April–May 2024.
+  cost: not disclosed
+lessons:
+  - MFA must be mandatory on cloud data platforms; a password alone isn't enough.
+  - Rotate credentials and monitor infostealer leak feeds; some passwords stayed valid for years.
+  - Restrict logins to trusted networks with allow lists.
+  - Contractor and personal devices are part of your attack surface.
+  - Shared responsibility means customers must configure security, not assume the vendor did.
+interview_questions:
+  - type: security
+    question: Snowflake wasn't breached, yet over a hundred of its customers lost data. Explain how, and what each side could do better.
+    model_answer: |
+      Attackers used customer credentials stolen by infostealer malware, some years old and never rotated. The accounts lacked MFA and network allow lists, so a username and password were enough to log in and export data. Customers should enforce MFA (ideally SSO with phishing-resistant factors), rotate credentials, restrict network access, govern contractor devices and monitor for unusual exports. Platforms can push secure defaults: require MFA, flag risky logins, and make network policies easy. It's the shared responsibility model in practice.
+    key_points:
+      - Infostealer credentials, no MFA, no allow lists
+      - Customer-side controls
+      - Platform secure-by-default options
+      - Shared responsibility
+  - type: system design
+    question: Design access controls for a company's cloud data warehouse holding customer data.
+    model_answer: |
+      Use SSO with MFA for humans, and key-pair or OAuth auth for services instead of passwords. Use network policies or private connectivity so only corporate networks and approved services can connect. Use role-based access with least privilege, separate roles for bulk export, and approval for large data pulls. Log all queries and exports to a SIEM, alerting on unusual volumes, new IPs or tools. Rotate credentials automatically and check them against breach and infostealer feeds. Require managed devices for contractors.
+    key_points:
+      - SSO with MFA; non-password service auth
+      - Network restrictions or private connectivity
+      - Least privilege and export controls
+      - Query and export monitoring; credential hygiene
+  - type: behavioural
+    question: Your contractors use their own laptops to access client systems. How would you manage that risk after the Snowflake incidents?
+    model_answer: |
+      Require managed or compliant devices for access to sensitive systems, or provide virtual desktops so credentials never sit on personal machines. Enforce SSO with MFA and conditional access based on device health. Limit contractor privileges and time-box access. Include security requirements in contracts. Mandiant found infostealers on contractor systems also used for gaming and pirated software, so a single laptop can expose many clients.
+    key_points:
+      - Managed devices or virtual desktops
+      - Conditional access and MFA
+      - Least privilege and time-boxed access
+      - Contractual requirements
+quiz:
+  - question: According to Mandiant, how did attackers access Snowflake customer instances?
+    options:
+      - A zero-day in Snowflake's platform
+      - Stolen customer credentials, mostly from infostealer malware
+      - Insider help at Snowflake
+      - Brute-forcing the API
+    answer: 1
+    explanation: Every incident Mandiant handled traced back to compromised customer credentials.
+  - question: Which three factors did Mandiant say enabled the compromises?
+    options:
+      - Weak encryption, old servers, slow networks
+      - No MFA, credentials not rotated for years, and no network allow lists
+      - Public S3 buckets, DNS errors, expired certificates
+      - Missing backups, no firewalls, no antivirus
+    answer: 1
+    explanation: A valid username and password were all that was needed.
+  - question: How old were some of the stolen credentials?
+    options:
+      - A few hours
+      - Dating back as far as November 2020
+      - They were brand-new accounts
+      - From the 1990s
+    answer: 1
+    explanation: The earliest infostealer infection linked to a used credential was from November 2020.
+  - question: Where were some infostealer infections found?
+    options:
+      - On Snowflake's own servers
+      - On contractor systems also used for gaming and pirated software
+      - Only on smartphones
+      - In printers
+    answer: 1
+    explanation: A single compromised contractor laptop could expose multiple client organisations.
+go_deeper:
+  - title: Snowflake data breach
+    url: https://en.wikipedia.org/wiki/Snowflake_data_breach
+    type: article
+    source: Wikipedia
+    checked: 2026-11-25
+sources:
+  - title: UNC5537 Targets Snowflake Customer Instances for Data Theft and Extortion
+    url: https://cloud.google.com/blog/topics/threat-intelligence/unc5537-snowflake-data-theft-extortion
+    type: report
+    source: Mandiant (Google Cloud)
+    checked: 2026-11-25
+status: published
+reviewed_by_owner: false

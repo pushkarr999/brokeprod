@@ -1,0 +1,197 @@
+id: event-stream-backdoor-2018
+title: event-stream npm Backdoor
+tagline: A stranger offered to maintain a popular npm package, added a hidden dependency, and targeted one Bitcoin wallet app's users.
+date: 2018-11-26
+date_precision: day
+type: supply_chain
+companies: [npm, Inc., Copay (BitPay)]
+technologies: [npm, JavaScript, Open-source maintenance, Cryptocurrency wallets]
+root_causes: [poisoned dependency, social engineering]
+severity: 3
+difficulty: intermediate
+depth_quick: |
+  In November 2018, developers discovered that **event-stream**, a widely used npm package, had quietly started pulling in a **malicious dependency**.
+
+  How did that happen? The original author was no longer maintaining it. A newcomer **offered to take over** and was given control. In September 2018, the new maintainer added a small, unknown package called **flatmap-stream**. One version of it contained **hidden, encrypted code**.
+
+  The code only activated inside the build process of one specific app: **Copay**, a Bitcoin wallet. There, it inserted code to **steal private keys from wallets holding large balances** (over 100 Bitcoin). Copay confirmed malicious versions **5.0.2 to 5.1.0** were released to users.
+
+  **The lesson:** the people behind your dependencies are part of your security. A friendly handover can be an attack.
+depth_engineer: |
+  **The takeover (social engineering).** npm: "This attack started out as a social engineering attack. The attacker, posing as a maintainer, took over maintainership of the event-stream module." In the GitHub issue that broke the story, a commenter asked why the new maintainer, `right9ctrl`, had been given access.
+
+  **The poisoned dependency.** On **9 September 2018**, the new maintainer added **flatmap-stream** as a direct dependency in **event-stream 3.3.6**. Its version **0.1.1** contained the payload: present in the **minified** published code but not the readable source, which made casual review useless.
+
+  **Targeted, encrypted payload (npm's analysis):**
+  1. Read AES-encrypted data from a file **disguised as a test fixture**.
+  2. Used the **npm package description of the importing module** (from an automatically set environment variable) as the **decryption key**. It only decrypted correctly inside Copay's build.
+  3. Compiled and ran the decrypted module in memory, which wrote the final malicious code into a dependency bundled by Copay's release build.
+  4. In the shipped app (mobile, Cordova or Electron), checked balances and, **above 100 BTC or 1,000 BCH**, harvested account data and **private keys** and sent them to a collection server.
+
+  **Why most users were unaffected.** "Running the payload in any other environment has no effect." Only Copay's build environment produced the right key.
+
+  **Response.** npm was notified on **26 November 2018**, removed flatmap-stream and event-stream 3.3.6, and took ownership of event-stream. BitPay advised users of Copay 5.0.2–5.1.0 not to open the app.
+
+  **Interview takeaway:** watch for maintainer changes and new dependencies in updates, compare published packages with source, and pin dependencies with lockfiles and integrity hashes.
+depth_deep: |
+  ### Timeline (npm, GitHub issue #116)
+
+  - **Before September 2018:** event-stream's original author hands maintainership to a new contributor who offered to help.
+  - **9 September 2018:** the new maintainer adds flatmap-stream as a direct dependency in event-stream 3.3.6.
+  - **Later:** flatmap-stream 0.1.1, with the injected payload, is the version pulled in. A commenter on the GitHub issue notes the package had essentially zero downloads before event-stream used it.
+  - **Copay releases 5.0.2 through 5.1.0** ship the malicious code (Copay's confirmation via npm).
+  - **20–26 November 2018:** the GitHub issue "I don't know what to say." gathers analysis; a contributor identifies Copay as the target.
+  - **26 November 2018:** npm Security is notified, removes flatmap-stream and event-stream@3.3.6, and takes ownership of event-stream.
+  - **27 November 2018:** npm publishes its incident analysis.
+
+  ### Technical cleverness
+
+  - **Hiding in minified code:** the readable source on GitHub didn't contain the payload; the published package did.
+  - **Environment-keyed decryption:** using the importing package's description as the AES key meant automated sandboxes running the code elsewhere saw nothing.
+  - **Fake test fixture:** encrypted payload data was stored in a file that looked like test data.
+  - **Code transformed from invalid to valid JavaScript at runtime,** which npm believed was to evade dynamic analysis.
+
+  ### The human side
+
+  Open-source maintainers are often unpaid volunteers. Handing a project to an enthusiastic newcomer is common and usually harmless, which is exactly why it works as an attack. The case raised long-running questions about maintainer burnout and how ownership transfers should be vetted.
+
+  ### npm's advice
+
+  Run `npm audit` to check for the vulnerable dependency and update to a later version.
+replay_steps:
+  - order: 1
+    time: Before Sep 2018
+    component: event-stream maintainer
+    component_kind: user
+    state: degraded
+    caption: The original author, no longer maintaining event-stream, hands control to a friendly newcomer.
+    connections: [event-stream package]
+  - order: 2
+    time: Sep 9, 2018
+    component: event-stream package
+    component_kind: package
+    state: compromised
+    caption: The new maintainer adds flatmap-stream as a dependency in version 3.3.6.
+    connections: [flatmap-stream 0.1.1]
+    quick: true
+  - order: 3
+    time: Autumn 2018
+    component: flatmap-stream 0.1.1
+    component_kind: package
+    state: compromised
+    caption: Its published minified code hides an AES-encrypted payload in a fake test fixture. The GitHub source looks clean.
+    connections: [Copay build pipeline]
+  - order: 4
+    time: Autumn 2018
+    component: Copay build pipeline
+    component_kind: ci_pipeline
+    state: compromised
+    caption: Only in Copay's build does the decryption key match. The payload injects key-stealing code into the app bundle.
+    connections: [Copay wallet users]
+    quick: true
+  - order: 5
+    time: v5.0.2–5.1.0
+    component: Copay wallet users
+    component_kind: user
+    state: compromised
+    caption: For wallets over 100 BTC or 1,000 BCH, the app sends account data and private keys to the attacker's server.
+    connections: []
+  - order: 6
+    time: Nov 20–26, 2018
+    component: Open-source community
+    component_kind: user
+    state: recovering
+    caption: Developers investigate in a GitHub issue and identify Copay as the target.
+    connections: [event-stream package]
+  - order: 7
+    time: Nov 26, 2018
+    component: event-stream package
+    component_kind: package
+    state: recovering
+    caption: npm removes the malicious versions and takes ownership of event-stream. BitPay warns Copay users.
+    connections: []
+    quick: true
+impact:
+  affected: Users of Copay wallet versions 5.0.2–5.1.0 with large balances were targeted; millions of event-stream installs pulled the malicious dependency but the payload only activated in Copay's build.
+  duration: Malicious dependency added 9 September 2018; removed 26 November 2018 (about 11 weeks).
+  cost: not disclosed
+lessons:
+  - Maintainer changes are a security event; vet new owners of critical packages.
+  - Published packages can differ from public source; verify what you install.
+  - Targeted, encrypted payloads evade generic scanning; review dependency changes, not just CVEs.
+  - Pin dependencies with lockfiles and review new transitive dependencies in updates.
+interview_questions:
+  - type: security
+    question: How did the event-stream attack stay hidden from most developers and automated tools?
+    model_answer: |
+      Several techniques: the payload was in the published minified package but not the GitHub source; it was AES-encrypted and stored in a file disguised as a test fixture; the decryption key was the npm description of the importing package, so it only decrypted inside Copay's build; and it transformed code at runtime to evade dynamic analysis. Everywhere else it did nothing. Defences: diff published artifacts against source, flag new dependencies and maintainer changes, use provenance attestations, and review updates to critical dependencies.
+    key_points:
+      - Minified-only payload
+      - Encrypted, environment-keyed decryption
+      - Fake test fixture
+      - Artifact vs source diffing and provenance
+  - type: system design
+    question: Design a process for safely updating third-party dependencies in a security-sensitive application like a crypto wallet.
+    model_answer: |
+      Pin exact versions with lockfiles and integrity hashes. Use an internal registry proxy. Treat every dependency update as a code change: review changelogs, diffs of published packages, newly added transitive dependencies and maintainer changes. Prefer packages with provenance (signed builds linked to source). Run builds in isolated, hermetic environments with egress controls. For releases, use reproducible builds and compare outputs. Minimise dependency count for sensitive code.
+    key_points:
+      - Pinned versions and integrity hashes
+      - Review diffs, new deps, maintainer changes
+      - Provenance and hermetic builds
+      - Minimise dependencies
+  - type: behavioural
+    question: You maintain a popular open-source project you no longer have time for. A stranger offers to take over. What do you do?
+    model_answer: |
+      Be careful, since this is exactly how event-stream was compromised. Look at the person's history and contributions, start with limited permissions (triage, PR review), and grow trust over time. Consider moving the project to an organisation or foundation with multiple maintainers. Announce the change publicly so users can evaluate it. If no trusted successor exists, mark the project deprecated rather than handing it over blindly.
+    key_points:
+      - Vet the person and their history
+      - Gradual permission increase
+      - Organisations or foundations with multiple maintainers
+      - Public announcement or deprecation
+quiz:
+  - question: How did the attacker gain control of event-stream?
+    options:
+      - By hacking npm's servers
+      - By offering to maintain it and being given access by the original author
+      - By guessing the author's password
+      - By buying the package
+    answer: 1
+    explanation: npm called it a social engineering attack in which the attacker posed as a maintainer.
+  - question: What was the malicious dependency?
+    options:
+      - left-pad
+      - flatmap-stream version 0.1.1
+      - lodash
+      - express
+    answer: 1
+    explanation: It was added to event-stream 3.3.6 on 9 September 2018.
+  - question: Why did the payload do nothing on most developers' machines?
+    options:
+      - It was buggy
+      - Its decryption key was the package description of Copay, so it only decrypted inside Copay's build
+      - It only ran on Windows
+      - It required admin rights
+    answer: 1
+    explanation: The environment-specific key meant the code only worked in the targeted build.
+  - question: What did the injected code try to steal?
+    options:
+      - Credit card numbers
+      - Private keys and account data from Copay wallets with large balances
+      - Email passwords
+      - Source code
+    answer: 1
+    explanation: It targeted wallets with more than 100 BTC or 1,000 BCH.
+go_deeper:
+  - title: "I don't know what to say. (event-stream issue #116)"
+    url: https://github.com/dominictarr/event-stream/issues/116
+    type: article
+    source: GitHub
+    checked: 2026-11-25
+sources:
+  - title: Details about the event-stream incident
+    url: https://blog.npmjs.org/post/180565383195/details-about-the-event-stream-incident
+    type: postmortem
+    source: npm Blog
+    checked: 2026-11-25
+status: published
+reviewed_by_owner: false

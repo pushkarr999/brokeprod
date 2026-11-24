@@ -1,0 +1,200 @@
+id: uber-breach-2022
+title: Uber MFA Fatigue Breach
+tagline: An attacker with a contractor's stolen password kept triggering login approvals until one was accepted, then roamed Uber's internal tools.
+date: 2022-09-15
+date_precision: day
+type: attack
+companies: [Uber, Lapsus$]
+technologies: [Multi-factor authentication, Slack, G Suite, HackerOne, Internal tools]
+root_causes: [stolen credentials, social engineering]
+severity: 3
+difficulty: beginner
+depth_quick: |
+  In September 2022, an attacker broke into Uber's internal systems and announced it by posting in a **company-wide Slack channel**.
+
+  Uber says the attacker likely **bought a contractor's password on the dark web**, after malware on the contractor's personal device exposed it. Uber used **two-factor authentication**, so each login attempt sent an approval request to the contractor's phone. The attacker **kept trying**. Eventually the contractor **accepted one** of the prompts and the attacker was in.
+
+  From there, the attacker reached other employee accounts and got elevated access to tools like G Suite and Slack. Uber says the public apps kept running and it found no access to sensitive user data such as trip history or card numbers.
+
+  **The lesson:** push-notification MFA can be worn down by repeated prompts ("MFA fatigue"). Number matching, security keys and alerting on repeated prompts help.
+depth_engineer: |
+  **Initial access (Uber's account).** "An Uber EXT contractor had their account compromised by an attacker. It is likely that the attacker purchased the contractor's Uber corporate password on the dark web, after the contractor's personal device had been infected with malware."
+
+  **MFA fatigue.** "The attacker then repeatedly tried to log in to the contractor's Uber account. Each time, the contractor received a two-factor login approval request, which initially blocked access. Eventually, however, the contractor accepted one." Push approvals are easy to accept without thinking, especially when someone is repeatedly prompted.
+
+  **Escalation.** The attacker then "accessed several other employee accounts which ultimately gave the attacker elevated permissions to a number of tools, including G-Suite and Slack." They posted to a company-wide Slack channel and reconfigured Uber's **OpenDNS** to show a graphic image on some internal sites. They also accessed Uber's **HackerOne** dashboard, where researchers report bugs. Uber said those reports had been remediated.
+
+  **Uber's response:**
+  - Blocked or reset compromised and potentially compromised accounts.
+  - Disabled many internal tools and **rotated keys** for internal services.
+  - **Locked down the codebase**, preventing new changes.
+  - Required re-authentication when restoring tools; strengthened MFA policies; added monitoring.
+
+  **What Uber found:** no access to production systems powering the apps, user accounts, or sensitive databases (card numbers, bank info, trip history). Some internal Slack messages and finance tool data were downloaded. Uber attributed it to the **Lapsus$** group.
+
+  **Interview takeaway:** MFA isn't all equal. Prefer phishing-resistant factors, use number matching, rate-limit prompts, and design for compromise of one account (least privilege, key rotation, codebase freeze).
+depth_deep: |
+  ### Timeline (Uber newsroom)
+
+  - **Before September 2022:** a contractor's personal device is infected with malware, exposing their Uber corporate password, which the attacker likely buys on the dark web.
+  - **15 September 2022:** the attacker repeatedly attempts login. The contractor eventually accepts a push approval. The attacker pivots to other accounts, posts to company-wide Slack, and changes OpenDNS to display an image on internal sites. Uber notifies law enforcement.
+  - **16 September, 10:30am PT:** update: no evidence of access to sensitive user data; all services operational.
+  - **19 September, 10:45am PT:** detailed update on how the attacker got in and what Uber did.
+
+  ### Impact (as stated by Uber)
+
+  - No access seen to production systems, user accounts, or sensitive user databases.
+  - No code changes found.
+  - No customer data in cloud storage (for example AWS S3) found accessed.
+  - Some internal Slack messages and information from a finance invoice tool were downloaded.
+  - The HackerOne dashboard was accessed; bug reports seen had been remediated.
+  - Customer support was minimally affected while internal tools were down.
+
+  ### Attribution
+
+  Uber believed the attacker was affiliated with **Lapsus$**, a group it said had breached Microsoft, Cisco, Samsung, Nvidia and Okta in 2022. Uber coordinated with the FBI and US Department of Justice.
+
+  ### Why it matters
+
+  It's the standard example of **MFA fatigue**, also called push bombing. A second factor that relies on someone tapping "approve" can be defeated by persistence and annoyance. It also shows how credentials stolen from a personal device can open corporate access.
+
+  ### Key quote
+
+  > "Each time, the contractor received a two-factor login approval request, which initially blocked access. Eventually, however, the contractor accepted one, and the attacker successfully logged in." (Uber)
+replay_steps:
+  - order: 1
+    time: Before Sep 2022
+    component: Contractor's personal device
+    component_kind: device
+    state: compromised
+    caption: Malware on a contractor's personal device exposes their Uber corporate password, which ends up for sale.
+    connections: [Attacker]
+  - order: 2
+    time: Sep 15
+    component: Attacker
+    component_kind: attacker
+    state: compromised
+    caption: The attacker logs in with the password again and again. Each attempt sends a push approval to the contractor.
+    connections: [Contractor's phone]
+    quick: true
+  - order: 3
+    time: Sep 15
+    component: Contractor's phone
+    component_kind: user
+    state: compromised
+    caption: After repeated prompts, the contractor accepts one. MFA fatigue wins.
+    connections: [Uber internal tools]
+    quick: true
+  - order: 4
+    time: Sep 15
+    component: Uber internal tools
+    component_kind: server
+    state: compromised
+    caption: The attacker reaches other employee accounts and gets elevated access to G Suite, Slack and more.
+    connections: [Company Slack]
+  - order: 5
+    time: Sep 15
+    component: Company Slack
+    component_kind: server
+    state: compromised
+    caption: The attacker announces the breach company-wide and defaces some internal sites through OpenDNS.
+    connections: []
+  - order: 6
+    time: Sep 15–16
+    component: Uber internal tools
+    component_kind: server
+    state: recovering
+    caption: Uber blocks accounts, disables tools, rotates keys and freezes the codebase. The public apps stay up.
+    connections: []
+    quick: true
+  - order: 7
+    time: Sep 19
+    component: Uber internal tools
+    component_kind: server
+    state: healthy
+    caption: Tools come back with re-authentication, stronger MFA policies and extra monitoring.
+    connections: []
+    quick: true
+impact:
+  affected: Uber's internal systems (Slack, G Suite, finance tool, HackerOne dashboard); Uber reported no access to production systems or sensitive user data.
+  duration: Intrusion detected and contained on 15–16 September 2022; internal tools restored afterwards.
+  cost: not disclosed
+lessons:
+  - Push-approval MFA can be beaten by repeated prompts; use number matching or phishing-resistant keys.
+  - Alert on bursts of MFA prompts or denials for one account.
+  - Corporate credentials on personal devices are a risk; limit them and use device trust checks.
+  - Have an emergency playbook to rotate keys, disable tools and freeze code quickly.
+interview_questions:
+  - type: security
+    question: What is MFA fatigue, and how would you defend against it?
+    model_answer: |
+      An attacker who already has a password triggers login after login, sending push approval requests until the user, annoyed, confused or pressured, taps "approve." That's what happened at Uber. Defences: number matching (the user types a code shown on the login screen), showing context such as location and app, rate-limiting prompts, alerting on repeated denials, and moving to phishing-resistant factors like FIDO2 security keys. Pair with user guidance: never approve a prompt you didn't start, and report it.
+    key_points:
+      - Definition (push bombing)
+      - Number matching and context
+      - Rate limits and alerts on bursts
+      - Phishing-resistant FIDO2 keys
+  - type: system design
+    question: An attacker has compromised one employee account at your company. How would you design systems so that doesn't lead to wide internal access?
+    model_answer: |
+      Least privilege by role, just-in-time elevation for admin actions with approvals, segmented tools (access to Slack shouldn't imply access to secrets managers or source control admin), short-lived credentials, and continuous checks on device posture and behaviour. Keep secrets out of shared drives and scripts. Plan containment: quick global session revocation, key rotation automation, and codebase freeze switches, all of which Uber used.
+    key_points:
+      - Least privilege and just-in-time elevation
+      - Segmented tool access
+      - Short-lived credentials and posture checks
+      - Fast revocation and rotation
+  - type: behavioural
+    question: You get ten MFA push prompts you didn't trigger. What do you do, and what should your company's process be?
+    model_answer: |
+      Deny them all, never approve, and report to security immediately. My password is probably compromised, so I'd change it from a trusted device. The company should make reporting easy (a button in the MFA app), automatically lock the account or alert after repeated denials, and follow up quickly. Training should make "unexpected prompt" a recognised warning sign.
+    key_points:
+      - Deny and report immediately
+      - Assume password compromise and reset
+      - Automated lock or alert on repeated denials
+quiz:
+  - question: How does Uber believe the attacker got the contractor's password?
+    options:
+      - Guessed it
+      - Likely bought it on the dark web after malware on the contractor's personal device exposed it
+      - From a public GitHub repo
+      - Through a phishing website only
+    answer: 1
+    explanation: Uber said the password was likely purchased after malware infected the contractor's personal device.
+  - question: How did the attacker get past two-factor authentication?
+    options:
+      - By disabling MFA server-side
+      - By repeatedly sending login approval requests until the contractor accepted one
+      - With a SIM swap
+      - MFA wasn't enabled
+    answer: 1
+    explanation: The repeated prompts initially blocked access until the contractor eventually approved one.
+  - question: What did Uber say about sensitive user data?
+    options:
+      - All trip history leaked
+      - It hadn't seen access to production systems, user accounts or sensitive user databases
+      - Only credit cards leaked
+      - It refused to comment
+    answer: 1
+    explanation: Uber reported no evidence of access to sensitive user data such as trip history.
+  - question: Which group did Uber believe the attacker was affiliated with?
+    options:
+      - DarkSide
+      - Lapsus$
+      - Lazarus Group
+      - Cl0p
+    answer: 1
+    explanation: Uber pointed to Lapsus$, which it said had breached several tech companies in 2022.
+go_deeper:
+  - title: Lapsus$
+    url: https://en.wikipedia.org/wiki/Lapsus$
+    type: article
+    source: Wikipedia
+    checked: 2026-11-25
+sources:
+  - title: Security update (September 2022)
+    url: https://www.uber.com/newsroom/security-update/
+    type: postmortem
+    source: Uber Newsroom
+    checked: 2026-11-25
+status: published
+reviewed_by_owner: false

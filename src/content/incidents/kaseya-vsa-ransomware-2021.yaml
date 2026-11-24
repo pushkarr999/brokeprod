@@ -1,0 +1,190 @@
+id: kaseya-vsa-ransomware-2021
+title: Kaseya VSA Ransomware
+tagline: Ransomware went through the remote-management tool IT providers use for their clients, and a Swedish supermarket chain closed 800 stores.
+date: 2021-07-02
+date_precision: day
+type: supply_chain
+companies: [Kaseya, REvil, Coop Sweden, Visma]
+technologies: [Remote monitoring and management, Managed service providers, Ransomware, Authentication bypass]
+root_causes: [unpatched flaw, poisoned dependency, dependency cascade]
+severity: 4
+difficulty: intermediate
+depth_quick: |
+  On 2 July 2021, the start of a US holiday weekend, the **REvil** ransomware gang attacked **Kaseya VSA**, software that IT support companies (**managed service providers**, or MSPs) use to remotely manage their clients' computers.
+
+  The attackers used an **authentication bypass** flaw in VSA to push ransomware through it, as if it were a normal management task. Because each MSP manages many client companies, one attack spread out to **800–1,500 businesses**. Swedish supermarket chain **Coop** had to close its **800 stores** for almost a week.
+
+  Security researchers had actually reported VSA vulnerabilities to Kaseya in April, but not all were fixed before REvil struck. REvil demanded **$70 million** for a universal decryptor. Kaseya later got a decryption key, which reporting said came from the FBI, without paying.
+
+  **The lesson:** tools that manage many systems are prime targets, because compromising one gives attackers access to everything it manages.
+depth_engineer: |
+  **What VSA is.** A remote monitoring and management (RMM) platform. MSPs use it to patch, script and control thousands of client endpoints. That's privileged access by design.
+
+  **Known vulnerabilities, not all patched.** On **23 March 2021**, DIVD researcher Wietse Boonstra found **six zero-days** in VSA and a seventh on 2 April. DIVD contacted Kaseya on **6 April** and worked with them to fix **four of seven** before the attack.
+
+  **The attack (2 July 2021).** REvil used an **authentication bypass** to compromise on-premises VSA servers, then **distributed a malicious payload through the hosts VSA managed**. The management channel itself became the ransomware delivery system, "amplifying the reach of the attack" (Wikipedia).
+
+  **Blast radius.** About **60 MSPs** were directly affected, and Kaseya estimated **800–1,500** downstream businesses. Victims included Coop Sweden (through Visma, which managed some of its systems), schools in New Zealand, companies in Germany and the US, and a town in Maryland. REvil claimed over a million systems were encrypted.
+
+  **Response.** Kaseya shut down its VSA cloud and SaaS servers and told on-premises customers to shut down their VSA servers. The FBI and CISA assisted. On **23 July**, Kaseya announced a universal decryptor key from a "trusted third party" and worked with Emsisoft on a tool. In September, the Washington Post reported the key came from the FBI.
+
+  **Interview takeaway:** RMM and admin tools need the strongest controls: fast patching, no unnecessary internet exposure, MFA, and segmentation so one compromise can't reach every client.
+depth_deep: |
+  ### Timeline (Wikipedia)
+
+  - **2017–2020:** former Kaseya employees say they raised security concerns. Smaller ransomware incidents involving VSA occurred in 2018 and 2019.
+  - **23 March 2021:** DIVD finds six zero-days in VSA; another on 2 April.
+  - **6 April 2021:** DIVD contacts Kaseya. Four of seven vulnerabilities are resolved before the attack.
+  - **2 July 2021:** REvil exploits an authentication bypass and pushes ransomware through VSA. Kaseya shuts down cloud and SaaS VSA and issues advisories.
+  - **4 July:** the White House says the FBI and CISA are assisting.
+  - **5 July:** REvil demands $70 million for a universal decryptor. Kaseya estimates 800–1,500 downstream businesses affected.
+  - **9 July:** President Biden presses President Putin on ransomware from Russian soil.
+  - **13 July:** REvil's websites vanish (later return).
+  - **23 July:** Kaseya obtains a universal decryptor key and says it didn't pay.
+  - **8 October 2021:** Ukrainian national Yaroslav Vasinskyi arrested in Poland; later extradited and, on 1 May 2024, sentenced to 13 years and 7 months.
+  - **January 2022:** Russian authorities arrest 14 suspected REvil members.
+
+  ### Notable victim: Coop Sweden
+
+  Coop closed about 800 stores for almost a week, some in villages with no other food shop. It didn't pay the ransom and rebuilt systems after waiting for Kaseya's update (Wikipedia).
+
+  ### Context
+
+  CISA had warned in 2018 that attackers were targeting MSPs to reach their customers. The attack came two months after Colonial Pipeline and was compared to SolarWinds as a supply chain attack, here abusing a management channel rather than a build pipeline.
+
+  ### Why MSP tools are so attractive
+
+  One RMM server can run scripts as administrator on thousands of machines across dozens of companies. Compromising it skips the hard work of breaking into each victim individually.
+replay_steps:
+  - order: 1
+    time: Mar–Apr 2021
+    component: Kaseya VSA
+    component_kind: server
+    state: degraded
+    caption: Researchers report seven VSA zero-days. Four are fixed; others remain open.
+    connections: []
+  - order: 2
+    time: Jul 2, 2021
+    component: REvil
+    component_kind: attacker
+    state: compromised
+    caption: REvil exploits an authentication bypass in on-premises VSA servers.
+    connections: [Kaseya VSA]
+    quick: true
+  - order: 3
+    time: Jul 2
+    component: Kaseya VSA
+    component_kind: server
+    state: compromised
+    caption: Using VSA's own management channel, attackers push a malicious payload to the endpoints it manages.
+    connections: [MSPs]
+    quick: true
+  - order: 4
+    time: Jul 2
+    component: MSPs
+    component_kind: cloud_region
+    state: compromised
+    caption: About 60 managed service providers are hit, each managing many client companies.
+    connections: [Client businesses]
+  - order: 5
+    time: Jul 2–5
+    component: Client businesses
+    component_kind: user
+    state: down
+    caption: 800–1,500 businesses are encrypted. Coop Sweden closes 800 stores; schools and towns are hit too.
+    connections: []
+    quick: true
+  - order: 6
+    time: Jul 2–5
+    component: Kaseya VSA
+    component_kind: server
+    state: recovering
+    caption: Kaseya shuts down cloud VSA and tells customers to shut down on-premises servers. REvil demands $70M.
+    connections: []
+  - order: 7
+    time: Jul 23, 2021
+    component: Client businesses
+    component_kind: user
+    state: recovering
+    caption: Kaseya obtains a universal decryptor key, reportedly from the FBI, and helps victims restore without paying.
+    connections: []
+    quick: true
+impact:
+  affected: About 60 managed service providers and 800–1,500 downstream businesses, including Coop Sweden's 800 stores, New Zealand schools and a Maryland town.
+  duration: Attack on 2 July 2021; Coop's stores closed for almost a week; universal decryptor available from 23 July.
+  cost: not disclosed (REvil demanded US$70 million; Kaseya said it didn't pay).
+lessons:
+  - Remote management tools are high-value targets; patch them on emergency timelines.
+  - Fix responsibly disclosed vulnerabilities quickly; attackers may find them too.
+  - Limit internet exposure of admin servers and require strong authentication.
+  - Segment so one MSP tool compromise can't reach every client at once.
+  - Customers of MSPs should ask how their providers secure management tools.
+interview_questions:
+  - type: security
+    question: Why are remote monitoring and management tools like Kaseya VSA such attractive targets for ransomware groups?
+    model_answer: |
+      They have privileged, automated access to many machines across many organisations: running scripts, installing software, changing settings. Compromise the RMM server and you can push ransomware to every managed endpoint through a trusted channel, bypassing each victim's perimeter. With MSPs, that multiplies across dozens of clients. REvil used a VSA authentication bypass to reach 800–1,500 businesses at once.
+    key_points:
+      - Privileged automated access by design
+      - Trusted channel bypasses defences
+      - MSP multiplier effect
+  - type: system design
+    question: You're an MSP using an RMM tool to manage 50 client companies. How would you limit damage if the RMM server is compromised?
+    model_answer: |
+      Don't expose the RMM console to the internet; use VPN or zero-trust access with MFA. Patch it immediately when advisories land. Separate instances or tenants per client, or at least strict per-client permissions, so one compromise doesn't reach everyone. Require approval for mass script deployment, alert on unusual job patterns (for example the same script pushed to many clients), and keep offline backups for clients. Have a kill switch to stop all agent jobs, and rehearse the scenario.
+    key_points:
+      - No internet exposure; MFA
+      - Rapid patching
+      - Per-client isolation and permissions
+      - Approval, anomaly alerts, kill switch, backups
+  - type: behavioural
+    question: A researcher reports seven critical vulnerabilities in your product. You fix four quickly, but three take longer. How do you manage the remaining risk?
+    model_answer: |
+      Be transparent with customers about mitigations even before a full patch: recommend reducing exposure (firewalling the service), extra monitoring and temporary workarounds. Prioritise the remaining fixes by exploitability, ship partial mitigations, and keep the researcher informed. Prepare an incident plan in case of exploitation. Kaseya was attacked through an unpatched flaw months after disclosure, which shows the cost of delay.
+    key_points:
+      - Interim mitigations and customer guidance
+      - Prioritise by exploitability
+      - Coordinate with researcher
+      - Prepare for exploitation
+quiz:
+  - question: How did REvil deliver ransomware to so many businesses?
+    options:
+      - Phishing each company separately
+      - By compromising Kaseya VSA and pushing the payload through it to managed endpoints
+      - Through a Windows Update
+      - With USB drives mailed to companies
+    answer: 1
+    explanation: An authentication bypass let attackers use VSA's management channel to distribute the payload.
+  - question: What had happened before the attack?
+    options:
+      - Nothing; it was totally unknown
+      - Researchers from DIVD reported seven zero-days to Kaseya; four were fixed before the attack
+      - Kaseya had shut VSA down
+      - REvil warned Kaseya
+    answer: 1
+    explanation: DIVD contacted Kaseya on 6 April 2021; not all bugs were patched by 2 July.
+  - question: Which large retailer had to close about 800 stores?
+    options:
+      - Walmart
+      - Coop Sweden
+      - Tesco
+      - Target
+    answer: 1
+    explanation: Coop's systems were managed by Visma, an affected MSP.
+  - question: How did victims eventually decrypt their files?
+    options:
+      - Kaseya paid $70 million
+      - Kaseya obtained a universal decryptor key, reportedly from the FBI, and built a tool with Emsisoft
+      - Files decrypted themselves after 30 days
+      - They couldn't
+    answer: 1
+    explanation: Kaseya announced the key on 23 July 2021 and said it didn't pay the ransom.
+go_deeper: []
+sources:
+  - title: Kaseya VSA ransomware attack
+    url: https://en.wikipedia.org/wiki/Kaseya_VSA_ransomware_attack
+    type: article
+    source: Wikipedia
+    checked: 2026-11-25
+status: published
+reviewed_by_owner: false

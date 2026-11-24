@@ -1,0 +1,203 @@
+id: moveit-transfer-2023
+title: MOVEit Transfer Mass Exploitation
+tagline: A SQL injection zero-day in a file-transfer product let the Cl0p gang steal data from over 2,700 organisations in weeks.
+date: 2023-05-31
+date_precision: day
+type: attack
+companies: [Progress Software, Cl0p (TA505), BBC, British Airways, US Department of Energy]
+technologies: [MOVEit Transfer, SQL injection, Web shells, Managed file transfer]
+root_causes: [injection / unsafe parsing, unpatched flaw]
+severity: 5
+difficulty: intermediate
+depth_quick: |
+  In late May 2023, a criminal group called **Cl0p** began attacking **MOVEit Transfer**, a product many organisations use to send large, sensitive files securely.
+
+  MOVEit had an unknown flaw (a **zero-day**): a **SQL injection** bug, where specially crafted input tricks the database into running the attacker's commands. Cl0p used it to plant a hidden backdoor page (a **web shell**) on internet-facing MOVEit servers, then **downloaded the files and data** stored there.
+
+  Because one product was used by so many organisations and their suppliers, the damage spread fast. Wikipedia says over **2,700 organisations** and about **93 million people** were affected, including the BBC, British Airways, Boots and US government agencies. Cl0p didn't bother encrypting systems; it just **threatened to publish the stolen data**.
+
+  **The lesson:** internet-facing file-transfer tools are high-value targets, and a single vendor's bug can hit thousands of organisations at once.
+depth_engineer: |
+  **The flaw.** CVE-2023-34362, a **SQL injection** in Progress Software's **MOVEit Transfer** web application. CISA: beginning **27 May 2023**, Cl0p (also tracked as **TA505**) "began exploiting a previously unknown SQL injection vulnerability."
+
+  **The attack chain (CISA AA23-158A):**
+  1. SQL injection against internet-facing MOVEit Transfer web apps.
+  2. Install a web shell named **LEMURLOOT**, which "enabled TA505 to execute operating system commands on the infected server and steal data."
+  3. Use the web shell to **exfiltrate data from the underlying MOVEit databases**.
+
+  **A familiar pattern.** CISA notes TA505 had done the same before: zero-days against **Accellion FTA** (2020–2021, the DEWMODE web shell) and **GoAnywhere MFT** (January 2023, CVE-2023-0669, about 130 victims in 10 days). Managed file transfer appliances hold valuable data and sit on the internet.
+
+  **Extortion without encryption.** Cl0p is known for **double extortion**: steal data, then threaten to publish it on its leak site. Here the main lever was publishing stolen data.
+
+  **Supply chain multiplier.** Many victims weren't MOVEit customers themselves. Their data was held by a supplier who was. For example, UK payroll provider **Zellis** was breached, exposing employees of the BBC, British Airways, Boots and Aer Lingus.
+
+  **Response.** Progress released a patch on **31 May 2023**. CISA and the FBI published indicators and urged organisations to hunt for LEMURLOOT and patch.
+
+  **Interview takeaway:** parameterised queries prevent SQL injection; for third-party appliances, minimise internet exposure, patch on emergency timelines, monitor for web shells, and track where your data sits at suppliers.
+depth_deep: |
+  ### Timeline (CISA, Wikipedia)
+
+  - **27 May 2023:** exploitation begins (per Mandiant, cited by Wikipedia; also CISA).
+  - **28 May 2023:** vulnerability reported after unusual activity detected by a customer.
+  - **31 May 2023:** Progress Software releases a patch, warning the flaw "could lead to escalated privileges and potential unauthorized access."
+  - **3 June:** Nova Scotia estimates up to 100,000 current and past employees affected.
+  - **5 June:** UK organisations including the BBC, British Airways, Boots, Aer Lingus and payroll provider Zellis are breached.
+  - **6 June:** Cl0p claims responsibility on its dark web site and claims government data was deleted, which was later disproved.
+  - **7 June:** CISA and FBI publish joint advisory AA23-158A.
+  - **12 June:** Ernst & Young, Transport for London and Ofcom announce they're affected.
+  - **15–16 June:** the US Department of Energy, the Louisiana Office of Motor Vehicles and Oregon DMV are reported affected, covering millions of residents.
+
+  ### Scale (Wikipedia)
+
+  Over **2,700 organisations** compromised and personal data of about **93.3 million** individuals exposed, across healthcare, finance, government and more.
+
+  ### About TA505 / Cl0p (CISA)
+
+  - Cl0p appeared in February 2019, evolving from CryptoMix, and runs as ransomware-as-a-service.
+  - TA505 is estimated to have compromised more than **3,000** US organisations and **8,000** globally.
+  - It repeatedly targets managed file transfer products with zero-days.
+
+  ### Why the impact was so wide
+
+  - MOVEit is used in regulated industries to move sensitive data in bulk.
+  - The exploitation happened in a short window, before most organisations knew there was a flaw.
+  - Third parties such as payroll processors held data for many downstream companies.
+replay_steps:
+  - order: 1
+    time: Before May 27
+    component: MOVEit Transfer servers
+    component_kind: server
+    state: degraded
+    caption: Thousands of internet-facing MOVEit Transfer servers contain an unknown SQL injection flaw.
+    connections: []
+  - order: 2
+    time: May 27, 2023
+    component: Cl0p (TA505)
+    component_kind: attacker
+    state: compromised
+    caption: Cl0p starts sending crafted requests that inject SQL into MOVEit's web application.
+    connections: [MOVEit Transfer servers]
+    quick: true
+  - order: 3
+    time: May 27+
+    component: MOVEit Transfer servers
+    component_kind: server
+    state: compromised
+    caption: The injection is used to drop the LEMURLOOT web shell, giving remote command execution.
+    connections: [MOVEit databases]
+  - order: 4
+    time: May 27 – Jun
+    component: MOVEit databases
+    component_kind: database
+    state: compromised
+    caption: Through the web shell, Cl0p downloads files and data stored in MOVEit, from thousands of organisations.
+    connections: [Downstream organisations]
+    quick: true
+  - order: 5
+    time: May 31
+    component: MOVEit Transfer servers
+    component_kind: server
+    state: recovering
+    caption: Progress Software releases a patch. By then many servers have already been raided.
+    connections: []
+    quick: true
+  - order: 6
+    time: Jun 2023
+    component: Downstream organisations
+    component_kind: user
+    state: compromised
+    caption: Payroll providers and other suppliers expose data of the BBC, British Airways, Boots, government agencies and more.
+    connections: [Individuals]
+  - order: 7
+    time: Jun 2023+
+    component: Individuals
+    component_kind: user
+    state: compromised
+    caption: Cl0p threatens to publish data on its leak site. About 93 million people's data is exposed in total.
+    connections: []
+    quick: true
+impact:
+  affected: Over 2,700 organisations and about 93.3 million individuals (Wikipedia), including the BBC, British Airways, Boots, Aer Lingus, Ernst & Young, Transport for London, Ofcom, US Department of Energy and US state DMVs.
+  duration: Exploitation from 27 May 2023; patch on 31 May; victim disclosures continued for months.
+  cost: not disclosed
+lessons:
+  - Use parameterised queries; SQL injection is preventable.
+  - Internet-facing file transfer products are prime targets; minimise exposure and patch immediately.
+  - Hunt for web shells after any edge-application zero-day.
+  - Know which suppliers hold your data and what software they run.
+  - Data theft extortion doesn't need encryption; backups don't solve it.
+interview_questions:
+  - type: security
+    question: Explain SQL injection and how it led to the MOVEit data theft.
+    model_answer: |
+      SQL injection happens when user input is concatenated into a database query, so crafted input changes the query's meaning: reading or modifying data, or running database functions. In MOVEit Transfer, Cl0p used a SQL injection zero-day to gain enough control to install the LEMURLOOT web shell, then used the web shell to run commands and download files and database contents. Prevention: parameterised queries or prepared statements, least-privilege database accounts, input validation, and WAF rules as a stopgap. Detection: watch for unexpected files in web directories and unusual database queries.
+    key_points:
+      - Input concatenated into queries
+      - Injection, then web shell, then data theft
+      - Parameterised queries and least privilege
+      - Web shell detection
+  - type: system design
+    question: Your company relies on a third-party file transfer appliance exposed to the internet. How would you reduce the risk of a MOVEit-style event?
+    model_answer: |
+      Reduce exposure: put it behind a VPN or IP allow-list, or use a managed service with a strong patch record. Minimise stored data with automatic deletion after transfer, so there's little to steal. Monitor for new files in web directories, unusual outbound volumes and anomalous queries. Have an emergency patch path and vendor advisory subscriptions. Keep an inventory of what sensitive data passes through, and require suppliers to report incidents quickly.
+    key_points:
+      - Limit internet exposure
+      - Data minimisation and retention limits
+      - Monitoring for web shells and exfiltration
+      - Emergency patching and supplier obligations
+  - type: behavioural
+    question: You discover your payroll provider was breached through MOVEit and your employees' data was taken. What do you do?
+    model_answer: |
+      Get facts from the supplier: what data, which employees, when. Assess legal notification obligations (data protection regulators, employees) and meet the deadlines. Tell employees clearly and promptly what happened, what data was involved, and practical steps such as credit monitoring and phishing awareness. Afterwards, review supplier contracts for breach notification, security requirements and data minimisation.
+    key_points:
+      - Establish facts with the supplier
+      - Legal and regulatory notifications
+      - Clear, empathetic employee communication
+      - Supplier contract and data minimisation review
+quiz:
+  - question: What type of vulnerability was CVE-2023-34362 in MOVEit Transfer?
+    options:
+      - Buffer overflow
+      - SQL injection
+      - Cross-site request forgery
+      - Weak password policy
+    answer: 1
+    explanation: CISA describes it as a previously unknown SQL injection vulnerability.
+  - question: What did Cl0p install on compromised MOVEit servers?
+    options:
+      - A cryptominer
+      - A web shell named LEMURLOOT
+      - Ransomware that encrypted all disks
+      - Nothing; it only scanned
+    answer: 1
+    explanation: LEMURLOOT let the attackers run commands and steal data.
+  - question: Why were companies like the BBC and British Airways affected even if they didn't run MOVEit themselves?
+    options:
+      - They were hacked separately
+      - Their payroll provider Zellis used MOVEit and was breached
+      - They shared passwords with Progress
+      - Their websites used MOVEit
+    answer: 1
+    explanation: Supplier breaches exposed data of many downstream companies.
+  - question: How did Cl0p mainly pressure victims in this campaign?
+    options:
+      - Encrypting all their systems
+      - Threatening to publish stolen data
+      - DDoS attacks
+      - Changing their DNS
+    answer: 1
+    explanation: Cl0p uses data theft extortion and publishes data on its leak site.
+go_deeper:
+  - title: 2023 MOVEit data breach
+    url: https://en.wikipedia.org/wiki/2023_MOVEit_data_breach
+    type: article
+    source: Wikipedia
+    checked: 2026-11-25
+sources:
+  - title: "#StopRansomware: CL0P Ransomware Gang Exploits CVE-2023-34362 MOVEit Vulnerability (AA23-158A)"
+    url: https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-158a
+    type: advisory
+    source: CISA and FBI
+    checked: 2026-11-25
+status: published
+reviewed_by_owner: false

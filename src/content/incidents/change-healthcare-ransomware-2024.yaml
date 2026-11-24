@@ -1,0 +1,196 @@
+id: change-healthcare-ransomware-2024
+title: Change Healthcare Ransomware
+tagline: A remote-access portal without MFA let attackers into a hub for US medical claims. Pharmacies and doctors went unpaid for weeks.
+date: 2024-02-21
+date_precision: day
+type: attack
+companies: [Change Healthcare, UnitedHealth Group, ALPHV/BlackCat, RansomHub]
+technologies: [Citrix remote access, Ransomware, Multi-factor authentication, Healthcare claims processing]
+root_causes: [missing MFA, stolen credentials]
+severity: 5
+difficulty: beginner
+depth_quick: |
+  On 21 February 2024, ransomware hit **Change Healthcare**, part of UnitedHealth Group. It processes a huge share of US medical insurance claims and payments, connecting doctors, pharmacies and insurers.
+
+  With its systems down, **claims and payments couldn't be processed**. Pharmacies struggled to fill prescriptions through insurance, so some patients paid out of pocket, and many doctors' offices went weeks without being paid.
+
+  UnitedHealth's CEO later told the US Congress how the attackers got in: through a **Citrix remote access portal that didn't have multi-factor authentication (MFA)**. They first got in on 12 February, spent **nine days** moving around and taking about **six terabytes** of data, and then launched the ransomware.
+
+  **The lesson:** remote access without MFA is an open door, and when one company sits at the centre of an industry, its outage becomes everyone's outage.
+depth_engineer: |
+  **Initial access.** In testimony on 1–2 May 2024, UnitedHealth CEO Andrew Witty "confirmed that the attackers gained access through a Citrix remote access portal that lacked multi-factor authentication" (Wikipedia).
+
+  **Dwell time and exfiltration.** Attackers first accessed Change Healthcare systems on **12 February 2024**, moved laterally for **nine days**, and exfiltrated about **six terabytes** of data before deploying ransomware on **21 February**.
+
+  **Who.** UnitedHealth said the attack was perpetrated by a criminal actor that "represented itself... as ALPHV/Blackcat." Its first SEC filing on 22 February had called it a "suspected nation-state associated" actor. Reuters reported a Bitcoin payment of nearly **US$22 million** to a wallet associated with ALPHV. In April 2024, another group, **RansomHub**, posted some stolen files and demanded payment as well.
+
+  **Why the impact was so wide.** Change Healthcare is a central clearing house for claims. When it went down:
+  - Electronic payments and medical claims couldn't be processed through UnitedHealth.
+  - CVS Health, Walgreens, Publix, GoodRx and others reported claims disruptions.
+  - Patients paid out of pocket where coupons and co-pays couldn't be applied, and providers reported significant revenue losses.
+
+  **Recovery support.** By 18 March 2024, UnitedHealth had advanced over **$2 billion** to affected providers. Payment processing and the pharmacy network were among the first services restored.
+
+  **Interview takeaway:** MFA on every remote access path, segmentation to limit lateral movement, exfiltration monitoring, and continuity plans for critical shared infrastructure.
+depth_deep: |
+  ### Timeline (Wikipedia)
+
+  - **12 February 2024:** attackers first access Change Healthcare via a Citrix portal without MFA (Witty's testimony).
+  - **12–21 February:** nine days of lateral movement; about 6 TB of data exfiltrated.
+  - **21 February:** ransomware deployed. Payments to doctors stop and claims processing is disrupted.
+  - **22 February:** UnitedHealth's SEC filing attributes the attack to a "suspected nation-state associated cybersecurity threat actor." Pharmacies and insurers report disruptions.
+  - **29 February:** UnitedHealth says the actor represented itself as ALPHV/BlackCat; Mandiant and Palo Alto Networks are engaged.
+  - **4 March:** Reuters reports a payment of nearly $22 million in Bitcoin to an ALPHV-associated wallet. UnitedHealth doesn't comment.
+  - **12 March:** the Biden administration summons UnitedHealth's CEO and urges more funding for affected providers.
+  - **18 March:** over $2 billion in advance payments to providers; payment processing and the pharmacy network partly restored.
+  - **April:** RansomHub posts some stolen files and threatens to sell the data, the second extortion attempt.
+  - **1–2 May:** Witty testifies to Senate and House committees and confirms the missing MFA.
+  - **December 2024:** dozens of class actions consolidated into multidistrict litigation (MDL No. 3108) in Minnesota.
+
+  ### Impact
+
+  - Electronic claims and payments disrupted nationwide.
+  - Patients paying out of pocket for many medications.
+  - Providers reporting significant revenue losses.
+  - The total number of individuals whose data was taken is not stated in our source.
+
+  ### Key admission
+
+  > The attackers "gained access through a Citrix remote access portal that lacked multi-factor authentication." (Summary of Andrew Witty's congressional testimony, Wikipedia)
+
+  ### Paying didn't end it
+
+  Even after a reported $22 million payment, a second group (RansomHub) surfaced with stolen files. That's a frequently cited example of why paying doesn't guarantee data deletion.
+replay_steps:
+  - order: 1
+    time: Feb 12, 2024
+    component: Citrix remote access portal
+    component_kind: server
+    state: compromised
+    caption: Attackers log in through a remote access portal that has no multi-factor authentication.
+    connections: [Change Healthcare network]
+    quick: true
+  - order: 2
+    time: Feb 12–21
+    component: Change Healthcare network
+    component_kind: network
+    state: compromised
+    caption: For nine days they move laterally and quietly copy about six terabytes of data.
+    connections: [Claims systems]
+  - order: 3
+    time: Feb 21
+    component: Claims systems
+    component_kind: database
+    state: down
+    caption: Ransomware is deployed. Claims processing and payments to providers stop.
+    connections: [Pharmacies, Doctors and providers]
+    quick: true
+  - order: 4
+    time: Late Feb
+    component: Pharmacies
+    component_kind: user
+    state: degraded
+    caption: Pharmacies can't process insurance claims normally, and some patients pay out of pocket.
+    connections: []
+  - order: 5
+    time: Feb–Mar
+    component: Doctors and providers
+    component_kind: user
+    state: degraded
+    caption: Practices go weeks without payments and report significant revenue losses.
+    connections: []
+  - order: 6
+    time: Mar 2024
+    component: Claims systems
+    component_kind: database
+    state: recovering
+    caption: A reported $22M ransom is paid. Over $2B in advances goes to providers and payment processing is partly restored.
+    connections: []
+    quick: true
+  - order: 7
+    time: Apr 2024
+    component: Stolen data
+    component_kind: database
+    state: compromised
+    caption: A second group, RansomHub, posts stolen files and demands payment again.
+    connections: []
+    quick: true
+impact:
+  affected: US healthcare providers, pharmacies (CVS, Walgreens, Publix and others), insurers and patients relying on Change Healthcare's claims and payment processing; the number of individuals whose data was stolen is not stated in our source.
+  duration: Attackers inside from 12 February 2024; ransomware on 21 February; services restored gradually over weeks (partial restoration by mid-March).
+  cost: not disclosed in our sources (reported ~$22M ransom payment; over $2B in provider advances by 18 March 2024).
+lessons:
+  - Every remote access path needs MFA; one exception was enough.
+  - Nine days of undetected lateral movement and 6 TB of exfiltration means monitoring and segmentation failed.
+  - Central infrastructure for an industry needs continuity plans for its customers.
+  - Paying a ransom doesn't guarantee stolen data stays private.
+interview_questions:
+  - type: security
+    question: The Change Healthcare attackers were inside for nine days before deploying ransomware. What controls could have detected or stopped them in that window?
+    model_answer: |
+      First, MFA on the Citrix portal would likely have prevented entry. Inside: network segmentation and least privilege to limit lateral movement; EDR and identity monitoring for unusual logins, privilege escalation and admin tool use; data loss and egress monitoring, since 6 TB leaving should trigger alerts; and honeytokens or canary accounts. A 24/7 detection and response capability with authority to isolate systems turns a nine-day window into a chance to catch them.
+    key_points:
+      - MFA on remote access
+      - Segmentation and least privilege
+      - EDR, identity and egress monitoring
+      - 24/7 response with authority to isolate
+  - type: system design
+    question: You run a service that an entire industry depends on, like claims processing. How would you design for continuity if your core systems are taken down by ransomware?
+    model_answer: |
+      Immutable, offline backups with tested rebuilds measured in days, not weeks. Segment so core transaction processing can be restored independently. Provide fallback paths for customers, such as manual or batch submission and alternative clearing partners, and document them in advance. Pre-arrange financial bridges (UnitedHealth advanced over $2B to providers). Run tabletop exercises with major customers and regulators.
+    key_points:
+      - Immutable backups and rebuild drills
+      - Independent restoration of core functions
+      - Customer fallback paths
+      - Financial and communication plans with customers and regulators
+  - type: behavioural
+    question: After a ransomware payment, a second group threatens to leak the same data. How would you advise leadership?
+    model_answer: |
+      Be clear that paying bought no guarantee: criminal groups split, affiliates keep copies, and data may resurface. Focus on what you control: notify affected people and regulators, offer protection services, monitor leak sites, and work with law enforcement. Avoid a second payment that funds more crime and invites repeat extortion. Use the experience to invest in prevention and detection.
+    key_points:
+      - Payment doesn't guarantee deletion
+      - Notification and victim support
+      - Law enforcement and leak monitoring
+      - Avoid repeat payment; invest in prevention
+quiz:
+  - question: How did attackers get into Change Healthcare, according to the CEO's testimony?
+    options:
+      - A zero-day in the claims software
+      - A Citrix remote access portal that lacked multi-factor authentication
+      - A phishing email to the CEO
+      - A USB drive in a pharmacy
+    answer: 1
+    explanation: Andrew Witty told Congress the portal didn't have MFA.
+  - question: How long were the attackers inside before deploying ransomware?
+    options:
+      - A few minutes
+      - About nine days (12–21 February 2024)
+      - Two years
+      - They deployed it immediately
+    answer: 1
+    explanation: They moved laterally for nine days and exfiltrated about 6 TB of data first.
+  - question: Why did the attack disrupt pharmacies and doctors across the US?
+    options:
+      - All pharmacies were hacked separately
+      - Change Healthcare processes a large share of claims and payments, so its outage blocked them
+      - The internet went down
+      - Insurance was cancelled nationwide
+    answer: 1
+    explanation: As a central clearing house, its outage stopped claims and payments for many organisations.
+  - question: What happened after the reported ransom payment?
+    options:
+      - All data was guaranteed deleted
+      - Another group, RansomHub, posted stolen files and demanded payment too
+      - The attackers apologised
+      - Nothing else happened
+    answer: 1
+    explanation: RansomHub surfaced in April 2024 with some of the stolen data.
+go_deeper: []
+sources:
+  - title: Change Healthcare — 2024 cyberattack
+    url: https://en.wikipedia.org/wiki/2024_Change_Healthcare_ransomware_attack
+    type: article
+    source: Wikipedia
+    checked: 2026-11-25
+status: published
+reviewed_by_owner: false
