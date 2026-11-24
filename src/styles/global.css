@@ -12,7 +12,7 @@
   --frame: #f2f4ff;        /* the white window border */
   --ink: #f2f4ff;          /* body text on windows */
   --ink-soft: #b9bff0;
-  --ink-faint: #8a91d6;
+  --ink-faint: #a0a7e4;
   --gold: #ffd75e;         /* cursor, focus, highlights */
 
   /* Incident types (spec: outage blue, vulnerability amber, attack red, supply chain green) */
