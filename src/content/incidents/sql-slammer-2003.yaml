@@ -89,7 +89,7 @@ replay_steps:
     component_kind: network
     state: failing
     caption: Scanning reaches over 55 million probes per second. Links saturate and some routers crash.
-    connections: [Banks airlines and ISPs]
+    connections: [Banks and ISPs]
   - order: 5
     time: ~10 minutes
     component: Unpatched SQL servers
@@ -99,7 +99,7 @@ replay_steps:
     connections: []
   - order: 6
     time: Hours
-    component: Banks airlines and ISPs
+    component: Banks and ISPs
     component_kind: user
     state: down
     caption: Bank of America ATMs fail, flights are cancelled, and KT customers in Korea lose internet access.
