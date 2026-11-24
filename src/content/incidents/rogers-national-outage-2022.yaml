@@ -1,0 +1,203 @@
+id: rogers-national-outage-2022
+title: Rogers Communications National Outage
+tagline: Deleting one routing filter during an upgrade flooded Rogers' core routers, and a quarter of Canada lost internet, mobile and 911 calling.
+date: 2022-07-08
+date_precision: day
+type: outage
+companies: [Rogers Communications, Interac]
+technologies: [BGP, IP routing, Core network, Telecom]
+root_causes: [network control plane, operator mistake, dependency cascade]
+severity: 5
+difficulty: intermediate
+depth_quick: |
+  On 8 July 2022, Rogers, one of Canada's biggest telecom companies, went down across the country. More than **12 million** customers lost mobile and internet service, and NetBlocks estimated around **25% of Canada** lost connectivity.
+
+  During a planned upgrade of its core network, a **routing filter was deleted**. That filter kept the internal routers from being flooded with every possible internet route. Without it, the core routers were overwhelmed and stopped working.
+
+  The damage spread far beyond Rogers' own customers. **Interac**, Canada's debit card network, went offline, so shops across the country couldn't take debit cards. Some government services, transit systems and even **911 calls** from Rogers phones were affected.
+
+  **The lesson:** core network changes need guardrails, and critical services shouldn't depend on a single provider.
+depth_engineer: |
+  **What happened.** According to Rogers' letter to the Canadian regulator (the CRTC), as summarised by Wikipedia, during the **sixth phase of a seven-phase update** to its core IP network, a **routing filter was deleted on its distribution routers**. The filter limited which routes flowed into the core. Without it, "all possible routes to the internet" passed through, exceeding the capacity of the core routers. The failure began at **4:45 a.m.** Eastern time.
+
+  **From the outside.** Cloudflare Radar saw a near-complete loss of traffic from Rogers' network, **AS812**, starting around **08:45 UTC**, alongside a **withdrawal of Rogers' prefixes** in BGP. Rogers stopped advertising its presence, so other networks couldn't route to it. Attempts to re-advertise began around 14:30 UTC, but internal sessions kept **flapping**: announcements, then withdrawals. Cloudflare saw traffic start returning around **01:00 UTC on 9 July, after about 17 hours**.
+
+  **Why recovery was slow.** The outage also cut Rogers' **internal access**, including the VPN to core network nodes. Some staff connected using **"emergency SIMs"** on rival networks, from reciprocal agreements made in 2015. Others travelled to central locations to get access.
+
+  **The dependency cascade.** Because so much ran on Rogers' network, the outage hit wholesale ISPs, **Interac debit nationwide**, some federal services, transit systems, and mobile 911 calls. Rivals Bell and Telus offered help, but Rogers said moving its users to their networks wasn't possible: it couldn't reach its user database, and the sudden load of 10 million+ users would have been too much.
+
+  **Interview takeaway:** routing filters are safety rails. Validate them in staged changes, monitor route counts, and keep management access off the production network.
+depth_deep: |
+  ### Timeline (from Wikipedia's summary of Rogers' CRTC letter, plus Cloudflare's live analysis)
+
+  - **8 Jul, 4:45 a.m. ET (08:45 UTC):** during phase 6 of 7 of a core IP network upgrade, a routing filter on distribution routers is deleted. Core routers are flooded and fail. Cloudflare sees Rogers' prefixes withdrawn and traffic from AS812 nearly vanish.
+  - **~6:00 a.m. ET:** Rogers' CTO contacts Bell and Telus, warning them to watch for possible cyber-attacks. Both offer help.
+  - **14:30 UTC:** Rogers begins re-advertising prefixes, and some traffic trickles back. More withdrawals follow at around 15:45 UTC.
+  - **18:15 UTC:** a brief bump to about 3% of usual traffic for about 30 minutes, then back down. Internal sessions in the core keep flapping.
+  - **9 Jul ~01:00 UTC:** internet traffic starts returning, after about 17 hours (Cloudflare).
+  - **9 Jul:** Rogers says service is restored to the "vast majority" of customers. Some users report problems into 11 July.
+
+  ### Scale of impact (Wikipedia)
+
+  - Over **12 million** subscribers, across the Rogers, Fido, Cityfone and Chatr brands, plus wholesale ISPs such as TekSavvy.
+  - **Interac** offline, so businesses nationwide couldn't accept debit, whatever their own ISP was.
+  - Mobile **911** calls from the Rogers network were affected.
+  - Some government services (Service Canada, Canada Revenue Agency, passport offices) were affected.
+  - In Toronto, a quarter of traffic signals relied on Rogers' cellular network for timing changes.
+
+  ### Consequences
+
+  - The federal government required telecom providers to agree on **mutual assistance**, **emergency roaming** for rivals' customers, and public communication plans.
+  - Rogers pledged to **physically separate its wireless and wireline core networks**.
+  - Rogers credited customers for five days of service. Wikipedia cites estimates of $28–70 million for rebates, and a projected $142 million economic toll.
+  - The CRTC published an executive summary of its review in July 2024.
+
+  ### Earlier warning
+
+  Wikipedia notes Rogers had a similar national outage in **April 2021**, attributed to a software update.
+replay_steps:
+  - order: 1
+    time: Phase 6 of 7
+    component: Core network upgrade
+    component_kind: config
+    state: failing
+    caption: During a staged upgrade, a routing filter on the distribution routers is deleted.
+    connections: [Core routers]
+    quick: true
+  - order: 2
+    time: "4:45 a.m. ET"
+    component: Core routers
+    component_kind: network
+    state: down
+    caption: With no filter, all possible internet routes flood the core and exceed router capacity.
+    connections: [Rogers BGP announcements]
+  - order: 3
+    time: "08:45 UTC"
+    component: Rogers BGP announcements
+    component_kind: network
+    state: down
+    caption: Rogers withdraws its prefixes. The rest of the internet can no longer find AS812.
+    connections: [Customers, Interac debit]
+    quick: true
+  - order: 4
+    time: Morning
+    component: Customers
+    component_kind: user
+    state: down
+    caption: 12 million+ mobile and internet customers lose service, including mobile 911 access.
+    connections: []
+  - order: 5
+    time: Morning
+    component: Interac debit
+    component_kind: server
+    state: down
+    caption: Canada's debit network relies on Rogers and goes offline. Shops nationwide can't take debit cards.
+    connections: []
+    quick: true
+  - order: 6
+    time: Morning
+    component: Rogers engineers
+    component_kind: user
+    state: degraded
+    caption: Internal VPN access is down too. Staff use emergency SIMs on rival networks or travel to central sites.
+    connections: [Core routers]
+  - order: 7
+    time: "14:30–21:45 UTC"
+    component: Rogers BGP announcements
+    component_kind: network
+    state: recovering
+    caption: Prefixes are re-advertised, but internal sessions keep flapping and withdrawing again.
+    connections: []
+  - order: 8
+    time: Jul 9, ~01:00 UTC
+    component: Customers
+    component_kind: user
+    state: recovering
+    caption: Traffic starts returning after about 17 hours. Most customers are restored during 9 July.
+    connections: []
+    quick: true
+impact:
+  affected: Over 12 million Rogers, Fido, Cityfone and Chatr customers; wholesale ISPs; Interac debit nationwide; some government services; mobile 911 calls on Rogers' network.
+  duration: About 17 hours until internet traffic began returning (per Cloudflare); some users reported issues for days.
+  cost: not disclosed by Rogers in our sources; Wikipedia cites estimated rebates of $28–70 million and a projected $142 million economic toll.
+lessons:
+  - Routing filters are safety rails; changes that touch them need extra validation and staged checks.
+  - Monitor route table size and router resources during network changes, with automatic halts.
+  - Management access must not depend on the production network it manages.
+  - National critical services like payments and emergency calls need diverse providers.
+  - Cooperation agreements between competitors (emergency SIMs, roaming) shorten outages.
+interview_questions:
+  - type: system design
+    question: Explain how deleting a single routing filter could take down a national telecom network.
+    model_answer: |
+      Filters control which routes routers accept and pass on. Core routers are sized for a curated set of routes. Per Rogers' account, removing a filter on distribution routers let all possible internet routes flow into the core, which exceeded router capacity (memory, CPU, forwarding tables), so the routers failed. Once the core failed, Rogers' BGP announcements were withdrawn and the whole network vanished from the internet. Safeguards: max-prefix limits on sessions, automated pre-checks on filter changes, staged rollout with route-count monitoring, and automatic rollback.
+    key_points:
+      - Filters limit routes reaching the core
+      - Route explosion exhausts router resources
+      - Core failure leads to BGP withdrawal and total loss
+      - Max-prefix limits, pre-checks, staged rollout
+  - type: system design
+    question: The Rogers outage took down Interac debit payments nationwide. How should a critical service design its network dependencies?
+    model_answer: |
+      Use carrier diversity: at least two independent providers with physically separate paths, automatic failover, and regular testing that the backup can carry full load. Avoid hidden shared dependencies, such as two providers both using the same upstream. For payments, consider degraded modes like offline authorisation limits. Include provider failure in business continuity plans and run drills.
+    key_points:
+      - Multi-carrier, physically diverse connectivity
+      - Automatic and tested failover
+      - Watch for hidden shared upstreams
+      - Degraded modes for critical functions
+  - type: behavioural
+    question: During a major outage your own remote access is down. What preparations would have helped Rogers' engineers?
+    model_answer: |
+      Truly independent out-of-band access: console servers reachable over another carrier, satellite or cellular on a rival network. Rogers' emergency SIMs from 2015 agreements helped some staff. Have pre-arranged physical meeting points, offline copies of runbooks and contact lists, and agreements with competitors for mutual aid. Practise the scenario of losing your own network completely.
+    key_points:
+      - Out-of-band access on other carriers
+      - Offline runbooks and contacts
+      - Mutual aid agreements
+      - Drills for total network loss
+quiz:
+  - question: What did Rogers say caused the outage?
+    options:
+      - A cyberattack
+      - Deleting a routing filter on distribution routers during a core network upgrade, which flooded the core routers
+      - A fibre cut by construction crews
+      - A power failure in Toronto
+    answer: 1
+    explanation: Per Rogers' letter to the CRTC, the filter deletion let all possible routes pass through and exceed core router capacity.
+  - question: Why couldn't shops take debit cards even if their own internet worked?
+    options:
+      - Banks closed for the day
+      - The Interac debit network depended on Rogers and went offline
+      - Card readers needed a software update
+      - The government paused payments
+    answer: 1
+    explanation: Interac's dependence on Rogers took debit payments offline nationwide.
+  - question: How did some Rogers staff get connected during the outage?
+    options:
+      - Satellite phones issued that morning
+      - '"Emergency SIMs" on rival carriers'' networks from earlier reciprocal agreements'
+      - They didn't; everyone waited
+      - A backup Rogers network in the US
+    answer: 1
+    explanation: Reciprocal agreements made in 2015 gave some employees SIMs on other networks.
+  - question: About how long until Cloudflare saw internet traffic from Rogers start returning?
+    options:
+      - 45 minutes
+      - 3 hours
+      - About 17 hours
+      - One week
+    answer: 2
+    explanation: Cloudflare saw traffic start to come back around 01:00 UTC on 9 July, about 17 hours after it began.
+go_deeper:
+  - title: Cloudflare's view of the Rogers Communications outage in Canada
+    url: https://blog.cloudflare.com/cloudflares-view-of-the-rogers-communications-outage-in-canada/
+    type: article
+    source: Cloudflare Blog
+    checked: 2026-11-25
+sources:
+  - title: 2022 Rogers Communications outage
+    url: https://en.wikipedia.org/wiki/2022_Rogers_Communications_outage
+    type: article
+    source: Wikipedia
+    checked: 2026-11-25
+status: published
+reviewed_by_owner: false

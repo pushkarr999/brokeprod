@@ -1,0 +1,219 @@
+id: crowdstrike-falcon-2024
+title: CrowdStrike Falcon Update Crash
+tagline: A security content update expected 21 inputs where the code supplied 20. About 8.5 million Windows machines crashed and stuck in boot loops.
+date: 2024-07-19
+date_precision: day
+type: outage
+companies: [CrowdStrike, Microsoft]
+technologies: [Windows, Kernel drivers, Endpoint security, Content updates]
+root_causes: [config pushed globally, memory safety, latent bug]
+severity: 5
+difficulty: intermediate
+depth_quick: |
+  On 19 July 2024, millions of Windows computers worldwide crashed with the "blue screen of death" and kept crashing every time they restarted. Airlines, hospitals, banks, shops and broadcasters were hit. Microsoft estimated **8.5 million devices** were affected.
+
+  The cause was an update from **CrowdStrike**, a security company whose Falcon software runs deep inside Windows (in the *kernel*) to catch attackers. CrowdStrike pushed a small content file, a kind of detection-rules update, to all its customers at once.
+
+  That file asked the software to read a **21st piece of data**, but the code only ever provided **20**. Reading past the end of the list crashed Windows. Because the software loads early during startup, machines crashed again on every reboot. Many had to be fixed **by hand, one at a time**.
+
+  **The lesson:** "just a config update" can crash code that runs at the core of the system. Roll out even data files in stages.
+depth_engineer: |
+  **The architecture.** The Falcon sensor runs a **kernel driver** loaded early in Windows boot. It interprets **Rapid Response Content**, behavioural detection data delivered from the cloud as **Channel Files**, using a regex-based **Content Interpreter**. Each channel file maps to a **Template Type** compiled into the sensor. CrowdStrike stresses this content is "configuration data; it is not code or a kernel driver."
+
+  **The latent mismatch.** Sensor 7.11 (February 2024) added an **IPC Template Type** for detecting abuse of named pipes, delivered via **Channel File 291**. Its definition declared **21 input fields**, but the sensor code that invoked the interpreter **supplied only 20**. This passed every test, because tests and early field content used **wildcard matching for the 21st field**, so it was never actually read.
+
+  **The trigger (04:09 UTC).** Two new IPC Template Instances shipped, one with a **non-wildcard criterion on the 21st input**. The Content Validator approved it, because it assumed 21 inputs. On sensors, the next IPC event made the interpreter read the 21st entry of a 20-entry array. That **out-of-bounds read** in the kernel crashed the system.
+
+  **Why it was so bad:**
+  - Content went **to all sensors at once**, with no staged rings.
+  - The driver loads at boot, so machines **boot-looped** or landed in recovery mode.
+  - CrowdStrike reverted the file at **05:27 UTC**, but already-crashed machines needed **manual fixes**: boot into Safe Mode or Windows Recovery and delete the `C-00000291-*.sys` file. BitLocker-encrypted machines also needed their 48-digit recovery keys typed in.
+
+  **Fixes CrowdStrike listed:** validate input counts at compile time, add **runtime bounds checks** in the interpreter, test non-wildcard criteria, fuzz the handlers, and add **staged deployment rings** for content with customer control over timing.
+
+  **Interview takeaway:** data that drives privileged code is code. Bound-check it, fuzz it, and canary it.
+depth_deep: |
+  ### Timeline
+
+  - **February 2024:** sensor 7.11 introduces the IPC Template Type (21 declared inputs, 20 supplied). Tests and early IPC Template Instances use wildcards for field 21 (CrowdStrike RCA).
+  - **19 July, 04:09 UTC:** two new IPC Template Instances deploy in a new version of Channel File 291. One uses a non-wildcard criterion for field 21 (RCA; time from Wikipedia).
+  - **Minutes later:** sensors that receive it crash on the next IPC notification. Windows VMs on Azure start rebooting and crashing. At 04:09 UTC it was business hours in Asia and Oceania, early morning in Europe, and around midnight in much of the Americas.
+  - **05:27 UTC:** CrowdStrike reverts the content update. Devices that boot afterwards are unaffected.
+  - **06:48 UTC:** Google Compute Engine reports the problem. **07:15 UTC:** Google attributes it to the CrowdStrike update.
+  - **09:45 UTC:** CrowdStrike's CEO confirms the fix is deployed and that it was not a cyberattack.
+  - **20 July:** Microsoft estimates 8.5 million affected Windows devices, "less than one percent of all Windows machines."
+  - **29 July:** about 99% of Windows sensors are back online compared with before the update (RCA).
+
+  ### The root cause, in CrowdStrike's words
+
+  > "The new IPC Template Type defined 21 input parameter fields, but the integration code that invoked the Content Interpreter with Channel File 291's Template Instances supplied only 20 input values to match against."
+
+  > "The attempt to access the 21st value produced an out-of-bounds memory read beyond the end of the input data array and resulted in a system crash."
+
+  The RCA names the confluence of three issues: the 21-vs-20 mismatch, the latent out-of-bounds read in the interpreter, and no specific test for non-wildcard criteria in field 21. It notes the read "is not an arbitrary memory write issue."
+
+  ### Mitigations listed in the RCA
+
+  1. Validate the number of input fields at sensor compile time (in production from 27 July).
+  2. Add runtime input-array bounds checks to the Content Interpreter (from 25 July, backported via hotfix).
+  3. Test a wider variety of matching criteria, and fuzz Template Type handlers.
+  4. Fix a logic error in the Content Validator, add extra validator checks, and prevent creation of problematic Channel 291 files.
+  5. **Staged deployment** of Template Instances through rings, with customers able to control when content is deployed.
+  6. Independent third-party code and process reviews.
+
+  ### Impact (Wikipedia, Microsoft)
+
+  - CrowdStrike had over 24,000 customers, including nearly 60% of the Fortune 500.
+  - 5,078 flights (4.6% of those scheduled that day) were cancelled globally.
+  - Parametrix estimated about $5.4 billion in losses for the top 500 US companies by revenue, excluding Microsoft.
+  - Microsoft deployed hundreds of engineers to help customers and released recovery tooling with CrowdStrike.
+replay_steps:
+  - order: 1
+    time: Feb 2024
+    component: Sensor 7.11
+    component_kind: code
+    state: degraded
+    caption: A new IPC template declares 21 inputs, but the sensor code passes only 20. Tests use wildcards for field 21, so nobody notices.
+    connections: [Channel File 291]
+  - order: 2
+    time: Jul 19, 04:09 UTC
+    component: Channel File 291
+    component_kind: config
+    state: failing
+    caption: A new content update uses a real matching criterion on field 21. The validator approves it and it ships to every sensor at once.
+    connections: [Windows machines]
+    quick: true
+  - order: 3
+    time: "04:09+"
+    component: Windows machines
+    component_kind: device
+    state: down
+    caption: The kernel-level interpreter reads entry 21 of a 20-item array, an out-of-bounds read. Windows crashes.
+    connections: [Businesses]
+    quick: true
+  - order: 4
+    time: "04:09+"
+    component: Windows machines
+    component_kind: device
+    state: down
+    caption: The driver loads at boot, so machines crash again on every restart. They're stuck in boot loops or recovery mode.
+    connections: []
+  - order: 5
+    time: Morning UTC
+    component: Businesses
+    component_kind: user
+    state: down
+    caption: Airlines, hospitals, banks, broadcasters and shops fail across Asia, Europe and the Americas.
+    connections: []
+  - order: 6
+    time: "05:27 UTC"
+    component: Channel File 291
+    component_kind: config
+    state: recovering
+    caption: CrowdStrike reverts the file. Machines that boot afterwards are fine, but crashed ones stay stuck.
+    connections: [IT teams]
+    quick: true
+  - order: 7
+    time: Days
+    component: IT teams
+    component_kind: user
+    state: recovering
+    caption: Each machine must boot into Safe Mode or Recovery and delete the bad file by hand. BitLocker keys slow things further.
+    connections: [Windows machines]
+  - order: 8
+    time: Jul 29
+    component: Windows machines
+    component_kind: device
+    state: healthy
+    caption: About 99% of Windows sensors are back online compared with the week before.
+    connections: []
+    quick: true
+impact:
+  affected: An estimated 8.5 million Windows devices (Microsoft), across airlines, hospitals, banks, broadcasters, retail and government services worldwide.
+  duration: Faulty content was live from 04:09 to 05:27 UTC; manual recovery took days for many organisations (~99% of sensors online by 29 July).
+  cost: not disclosed by CrowdStrike; Parametrix estimated about $5.4 billion in losses for the top 500 US companies (excluding Microsoft).
+lessons:
+  - Treat data that drives privileged code as code; validate, fuzz and bounds-check it.
+  - Stage every rollout, including content and config, through rings with automatic halts.
+  - Kernel-level software has no safety net; crashes there take down the whole machine.
+  - "Plan for recovery when machines can't boot: remote remediation, accessible recovery keys."
+  - Wildcards in tests can hide untested code paths; test the real values.
+interview_questions:
+  - type: system design
+    question: You ship detection-rule updates to millions of endpoints running a privileged agent. Design the rollout and safety system so a bad update can't brick the fleet.
+    model_answer: |
+      Treat rule updates like code. Validate them against the actual runtime interface (CrowdStrike's validator assumed 21 inputs while the sensor supplied 20). Fuzz the interpreter with generated content, and add runtime bounds checks so bad content fails safely and is rejected. Deploy in rings: internal machines, then a small percentage of customers, then wider, with crash telemetry gating each step and automatic rollback. Let customers choose their ring. Add a boot-time circuit breaker: if the agent crashes repeatedly after loading new content, fall back to last-known-good content.
+    key_points:
+      - Validate content against the real runtime interface
+      - Fuzzing and runtime bounds checks
+      - Ring-based staged deployment with telemetry gates
+      - Last-known-good fallback after crash loops
+  - type: debugging
+    question: Explain how an out-of-bounds read can crash an entire operating system, and why it's worse in a kernel driver than in a normal app.
+    model_answer: |
+      Reading past the end of an array accesses memory that may not be mapped or valid. In a user-space app, the OS catches the invalid page fault and kills just that process. In kernel mode there's no higher layer to contain the fault, so Windows stops the whole system (a bugcheck, or blue screen) to avoid corruption. If the driver loads at boot, the crash repeats on every startup. Defences: bounds checking, memory-safe languages or sandboxed interpreters for content, and moving logic out of the kernel where possible.
+    key_points:
+      - Invalid memory access leads to a page fault
+      - User mode kills one process; kernel mode crashes the OS
+      - Boot-time drivers cause crash loops
+      - Bounds checks, sandboxing, less kernel code
+  - type: behavioural
+    question: Your team argues a change is "just data, not code", so it doesn't need the full release process. How do you respond?
+    model_answer: |
+      What matters is the risk, not the label. If data changes what privileged code does, it can crash that code. CrowdStrike's content was "configuration data" yet caused a global outage. I'd propose a lighter but still staged process for data changes: automated validation against real interfaces, a canary ring and fast rollback. That keeps speed for urgent threat updates while capping the blast radius.
+    key_points:
+      - Risk depends on impact, not on the label
+      - Lightweight but staged process for data
+      - Canary rings and fast rollback
+quiz:
+  - question: What was the core technical bug?
+    options:
+      - A memory leak in Windows Update
+      - Content expected 21 input fields but the sensor supplied 20, causing an out-of-bounds read
+      - An expired code-signing certificate
+      - A race condition in Azure
+    answer: 1
+    explanation: The new Channel File 291 content read a 21st input that didn't exist, so the Content Interpreter read past the end of the array.
+  - question: Why didn't testing catch the mismatch earlier?
+    options:
+      - There were no tests
+      - Tests and early content used wildcard matching for the 21st field, so it was never actually read
+      - Tests ran on macOS only
+      - The bug was introduced on 19 July
+    answer: 1
+    explanation: Wildcards meant the 21st input was never inspected until content with a real criterion shipped.
+  - question: Why did machines keep crashing after a reboot?
+    options:
+      - Users kept reinstalling the update
+      - The Falcon driver loads early during boot and processed the bad file again
+      - Windows Update re-downloaded the file
+      - The hardware was damaged
+    answer: 1
+    explanation: The kernel driver loads early, so crashed machines fell into boot loops until the file was deleted manually.
+  - question: What deployment change did CrowdStrike commit to for content updates?
+    options:
+      - Stop sending updates
+      - Staged deployment through rings, with customer control over timing
+      - Only update on weekends
+      - Ask Microsoft to approve every update
+    answer: 1
+    explanation: The RCA lists staged deployment of Template Instances, with customers able to control when content deploys.
+go_deeper:
+  - title: 2024 CrowdStrike-related IT outages
+    url: https://en.wikipedia.org/wiki/2024_CrowdStrike-related_IT_outages
+    type: article
+    source: Wikipedia
+    checked: 2026-11-25
+sources:
+  - title: External Technical Root Cause Analysis — Channel File 291
+    url: https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf
+    type: postmortem
+    source: CrowdStrike
+    checked: 2026-11-25
+  - title: Helping our customers through the CrowdStrike outage
+    url: https://blogs.microsoft.com/blog/2024/07/20/helping-our-customers-through-the-crowdstrike-outage/
+    type: article
+    source: Official Microsoft Blog
+    checked: 2026-11-25
+status: published
+reviewed_by_owner: false

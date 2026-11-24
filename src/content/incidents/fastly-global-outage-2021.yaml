@@ -1,0 +1,212 @@
+id: fastly-global-outage-2021
+title: Fastly Global CDN Outage
+tagline: A bug hidden for almost a month woke up when one customer made a perfectly valid settings change, and 85% of Fastly's network broke.
+date: 2021-06-08
+date_precision: day
+type: outage
+companies: [Fastly]
+technologies: [CDN, Configuration management, Edge computing]
+root_causes: [latent bug]
+severity: 4
+difficulty: beginner
+depth_quick: |
+  On the morning of 8 June 2021 (UTC), big websites like Reddit, Twitch, GOV.UK, The New York Times and the BBC suddenly showed errors. They all used **Fastly**, a content delivery network (CDN) that serves websites from servers close to users.
+
+  On 12 May, Fastly had deployed software containing a bug. Nothing happened for almost a month. Then on 8 June a customer made a **valid** settings change that happened to meet the exact conditions to trigger the bug, and **85% of Fastly's network** started returning errors.
+
+  Fastly spotted the problem within a minute and had 95% of its network working again within 49 minutes.
+
+  **The lesson:** a bug can sit quietly for weeks until the right input arrives, and when many sites share one provider, one bug can break a big slice of the web.
+depth_engineer: |
+  **What a CDN does.** A CDN caches and serves websites from edge servers around the world. Customers control how their traffic is handled through configuration that Fastly pushes to its edge.
+
+  **The latent bug.** On **12 May 2021**, Fastly began deploying software that "introduced a bug that could be triggered by a specific customer configuration under specific circumstances." Testing didn't catch it, and the trigger conditions didn't occur in production for almost four weeks.
+
+  **The trigger.** Early on 8 June, one customer pushed a **valid configuration change** that met those conditions. Because customer config is distributed across the network, the bug fired widely and **85% of the network returned errors**. Nothing about the customer's change was wrong.
+
+  **Response:**
+  - **09:47 UTC** onset, **09:48** detected by monitoring (one minute).
+  - **10:27** the triggering customer configuration was identified, then disabled.
+  - **10:36** services began recovering; **11:00** majority recovered; **12:35** mitigated.
+  - **17:25** permanent bug fix began deploying.
+
+  **What Fastly said it would do:** find out why QA and testing missed the bug, improve remediation time, and use the isolation capabilities of WebAssembly and Compute@Edge to build in more resilience.
+
+  **Interview takeaway:** treat customer config as untrusted input to your software, and isolate tenants so one tenant's settings can't take down everyone.
+depth_deep: |
+  ### Timeline (UTC, from Fastly's summary)
+
+  - **12 May 2021:** a software deployment introduces a bug that a specific customer configuration can trigger under specific circumstances.
+  - **8 June, 09:47:** a customer pushes a valid configuration change that meets those circumstances. Global disruption begins and 85% of the network returns errors.
+  - **09:48:** Fastly's monitoring identifies the global disruption.
+  - **09:58:** status post published.
+  - **10:27:** engineering identifies the customer configuration involved.
+  - **10:36:** impacted services begin to recover.
+  - **11:00:** majority of services recovered. Within 49 minutes of onset, 95% of the network was operating normally.
+  - **12:35:** incident mitigated. **12:44:** status post resolved.
+  - **17:25:** deployment of the permanent bug fix begins.
+
+  ### Affected sites
+
+  Wikipedia lists Reddit, Twitch, Amazon, GOV.UK, The New York Times, The Guardian and the BBC among the sites disrupted. It notes the incident "prompted discussion about the internet's reliance on a small number of CDN providers."
+
+  ### What made it notable
+
+  - **The trigger was legitimate.** Fastly stressed the customer change was valid. The defect was entirely in Fastly's software.
+  - **The gap between deploy and failure.** Nearly four weeks separated the buggy deploy (12 May) from the outage (8 June), so rolling back "the last change" wouldn't have helped. The faulty code wasn't recent.
+  - **Fast detection, fast mitigation.** One minute to detect, 40 minutes to identify the triggering config, and most traffic recovered within the hour.
+
+  ### Fastly's stated next steps
+
+  - Deploy the bug fix "as quickly and safely as possible."
+  - A complete post mortem of the processes followed during the incident.
+  - "We'll figure out why we didn't detect the bug during our software quality assurance and testing processes."
+  - Evaluate ways to improve remediation time.
+  - Invest in "fully leveraging the isolation capabilities of WebAssembly and Compute@Edge."
+
+  > "Even though there were specific conditions that triggered this outage, we should have anticipated it." (Fastly)
+
+  Fastly's public summary did not say what the bug was or which customer setting triggered it.
+replay_steps:
+  - order: 1
+    time: May 12
+    component: Edge software
+    component_kind: code
+    state: degraded
+    caption: A deployment introduces a bug that only triggers on a specific customer configuration. Tests don't catch it.
+    connections: [Edge servers]
+    quick: true
+  - order: 2
+    time: May 12 – Jun 8
+    component: Edge servers
+    component_kind: cdn
+    state: healthy
+    caption: For almost four weeks, nothing triggers it. The network looks healthy.
+    connections: []
+  - order: 3
+    time: "09:47"
+    component: Customer config
+    component_kind: config
+    state: healthy
+    caption: One customer pushes a valid settings change that happens to meet the trigger conditions.
+    connections: [Edge servers]
+  - order: 4
+    time: "09:47"
+    component: Edge servers
+    component_kind: cdn
+    state: down
+    caption: The bug fires across the network and 85% of it starts returning errors.
+    connections: [Websites]
+    quick: true
+  - order: 5
+    time: "09:48"
+    component: Websites
+    component_kind: user
+    state: down
+    caption: Major news, government and social sites fail for visitors worldwide. Monitoring flags it within a minute.
+    connections: []
+  - order: 6
+    time: "10:27"
+    component: Customer config
+    component_kind: config
+    state: recovering
+    caption: Engineers identify the triggering configuration and disable it.
+    connections: [Edge servers]
+    quick: true
+  - order: 7
+    time: "10:36–11:00"
+    component: Edge servers
+    component_kind: cdn
+    state: recovering
+    caption: Services recover. 95% of the network is normal within 49 minutes of onset.
+    connections: [Websites]
+  - order: 8
+    time: "17:25"
+    component: Edge software
+    component_kind: code
+    state: healthy
+    caption: A permanent fix for the bug begins rolling out.
+    connections: []
+    quick: true
+impact:
+  affected: Visitors to websites served by Fastly worldwide; Wikipedia lists Reddit, Twitch, Amazon, GOV.UK, The New York Times, The Guardian and the BBC among them.
+  duration: About 49 minutes until 95% of the network recovered; mitigated at 12:35 UTC (under 3 hours from onset).
+  cost: not disclosed
+lessons:
+  - Bugs can lie dormant for weeks; "what changed recently?" might not find them.
+  - Treat customer configuration as untrusted input and fuzz your config parsing and handling.
+  - Isolate tenants so one tenant's settings can't break shared infrastructure.
+  - Fast detection and a way to quickly disable one customer's config shortened the outage.
+interview_questions:
+  - type: system design
+    question: You run a multi-tenant edge platform where customers push their own configuration. How do you stop one customer's valid config from crashing the whole fleet, as happened at Fastly?
+    model_answer: |
+      Treat tenant config as untrusted input. Validate it, and also fuzz the code that consumes it, since the Fastly config was valid but hit a bug. Roll out config changes progressively: apply to a small set of servers, watch error rates, then expand automatically. Isolate execution per tenant (separate processes, sandboxes such as WebAssembly, resource limits) so a crash affects one tenant, not the server. Make it possible to quickly roll back or disable a single tenant's config, and alert on fleet-wide error spikes tied to recent config pushes.
+    key_points:
+      - Config is untrusted input; fuzz the consumer
+      - Progressive rollout of config changes
+      - Per-tenant isolation (sandboxing, limits)
+      - Fast per-tenant disable or rollback
+  - type: debugging
+    question: An outage starts with no recent code deploys. How would you find the cause?
+    model_answer: |
+      Widen the definition of change: config pushes (yours and customers'), feature flags, data changes, traffic patterns, certificate expiries, dependency updates and time-based triggers. Correlate the onset time with all change streams. Fastly's bug shipped on 12 May but only triggered on 8 June because of one customer's config, and they found it by identifying that config about 40 minutes in. Once you have a candidate trigger, mitigate by disabling it, then dig into the underlying code defect.
+    key_points:
+      - Change includes config, data, traffic, time, not just code
+      - Correlate onset with every change stream
+      - Mitigate by removing the trigger first
+  - type: behavioural
+    question: Your company's outage was triggered by a customer's action. How do you communicate about it?
+    model_answer: |
+      Take ownership. Fastly stressed the customer's change was valid and the bug was theirs. Blaming a customer damages trust and is usually inaccurate, since your system should handle any valid input. Share a clear timeline, the impact, what you've done, and what you're changing. Don't name the customer. Be honest about unknowns and follow up with the full analysis.
+    key_points:
+      - Own the defect; valid input should never crash you
+      - Clear timeline and next steps
+      - Protect customer confidentiality
+quiz:
+  - question: What triggered the Fastly outage?
+    options:
+      - A DDoS attack
+      - A valid customer configuration change that hit a latent software bug
+      - A fibre cut in Europe
+      - An expired TLS certificate
+    answer: 1
+    explanation: A bug deployed on 12 May was triggered on 8 June by a customer's valid configuration change.
+  - question: How much of Fastly's network returned errors?
+    options:
+      - 10%
+      - 50%
+      - 85%
+      - 100%
+    answer: 2
+    explanation: Fastly said the trigger caused 85% of its network to return errors.
+  - question: How long after onset was 95% of the network operating normally?
+    options:
+      - 1 minute
+      - 49 minutes
+      - 6 hours
+      - 2 days
+    answer: 1
+    explanation: Fastly detected it within a minute and had 95% of the network normal within 49 minutes.
+  - question: Why might "roll back the last deploy" not have helped here?
+    options:
+      - Fastly doesn't keep old versions
+      - The buggy code had been deployed almost four weeks earlier and wasn't the most recent change
+      - Rollbacks are illegal for CDNs
+      - The bug was in customer code
+    answer: 1
+    explanation: The bug shipped on 12 May. The trigger on 8 June was a config change, not a deploy.
+go_deeper:
+  - title: Fastly
+    url: https://en.wikipedia.org/wiki/Fastly
+    type: article
+    source: Wikipedia
+    checked: 2026-11-25
+sources:
+  - title: Summary of June 8 outage
+    url: https://www.fastly.com/blog/summary-of-june-8-outage
+    type: postmortem
+    source: Fastly
+    checked: 2026-11-25
+status: published
+reviewed_by_owner: false

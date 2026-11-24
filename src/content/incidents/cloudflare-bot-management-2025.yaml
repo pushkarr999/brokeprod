@@ -1,0 +1,213 @@
+id: cloudflare-bot-management-2025
+title: Cloudflare Bot Management File Outage
+tagline: A database permissions change doubled a bot-detection file past a hard limit, and Cloudflare's proxies crashed worldwide.
+date: 2025-11-18
+date_precision: day
+type: outage
+companies: [Cloudflare]
+technologies: [ClickHouse, Rust, CDN, Machine learning, Configuration files]
+root_causes: [config pushed globally, latent bug]
+severity: 5
+difficulty: intermediate
+depth_quick: |
+  On 18 November 2025, websites behind Cloudflare showed error pages around the world for about **three hours**, with knock-on problems until the evening (UTC).
+
+  Cloudflare's bot detection uses a "feature file" listing the signals its machine learning model checks. That file is rebuilt every few minutes from a database and sent to every server. A change to **database permissions** made the query that builds the file return **duplicate rows**, so the file **doubled in size**.
+
+  The proxy software had a **hard limit** on how many features it could load. The bigger file went over that limit and the software **crashed** instead of ignoring the bad file. Because the file was copied everywhere, the crash happened everywhere.
+
+  It was confusing at first: the network kept failing and recovering, and Cloudflare's separately hosted status page went down by coincidence, so the team suspected a huge attack.
+
+  **The lesson:** treat your own generated config like untrusted input, and never crash on a bad file. Keep the last good one.
+depth_engineer: |
+  **The pipeline.** Requests flow through Cloudflare's core proxy (**FL**, being migrated to **FL2**, written in Rust). One module, **Bot Management**, scores every request with an ML model that takes a **feature configuration file** as input. The file is regenerated **every five minutes** by a query on a **ClickHouse** cluster and pushed to the whole network.
+
+  **The permissions change (11:05 UTC).** To run distributed subqueries under each user's own account, Cloudflare made users' implicit access to the underlying `r0` tables *explicit*. Now metadata queries also returned columns from `r0`. The feature-file query read `system.columns` for `table = 'http_requests_features'` **without filtering by database**, so it started returning **duplicate columns** and the file doubled.
+
+  **The limit and the panic.** For performance, the module **preallocates** memory and caps features at **200** (normal use was about 60). The doubled file exceeded 200. The FL2 code handled that error with `.unwrap()`, which panics: `thread fl2_worker_thread panicked: called Result::unwrap() on an Err value`. Panicking workers meant **HTTP 5xx**. On the old FL proxy, requests didn't fail, but every request got a **bot score of zero**, so customers blocking bots saw false positives.
+
+  **Why it flickered.** The permissions change was rolling out gradually across ClickHouse nodes. Every five minutes the query might run on an updated node (bad file) or not (good file), so the network failed and recovered repeatedly. Combined with the status page outage, that pointed people toward a DDoS.
+
+  **Recovery.** Workers KV and Access were bypassed to an older proxy version at 13:05. New file generation was stopped and a **known-good file** inserted at 14:24. Core traffic was largely normal by **14:30**, and everything by **17:06**.
+
+  **Interview takeaway:** validate internal config like user input, fail open to the last good version, and don't `unwrap()` on the hot path.
+depth_deep: |
+  ### Timeline (UTC, from Cloudflare's postmortem)
+
+  - **11:05:** database access control change deployed (explicit grants on `r0` tables, rolled out gradually).
+  - **11:20–11:28:** failures begin. The timeline lists 11:28 as impact start, when "first errors observed on customer HTTP traffic."
+  - **11:31:** first automated test detects the issue. **11:32:** manual investigation. **11:35:** incident call created.
+  - **11:32–13:05:** the team chases elevated Workers KV errors, trying traffic manipulation and account limiting. The 5xx graph flickers as good and bad files alternate. The status page, hosted entirely off Cloudflare, goes down by coincidence, raising fears of an attack like recent high-volume "Aisuru" DDoS events.
+  - **13:05:** Workers KV and Access are bypassed to a prior proxy version, reducing impact.
+  - **13:37:** work focuses on rolling back to a last-known-good Bot Management file.
+  - **14:24:** automatic creation and propagation of new feature files stopped. A test of the old file succeeds.
+  - **14:30:** a correct file is deployed globally. Main impact resolved.
+  - **17:06:** all downstream services restarted and fully restored.
+
+  ### Services affected
+
+  - **Core CDN and security:** HTTP 5xx error pages for visitors.
+  - **Turnstile:** failed to load, so most users couldn't log into the Cloudflare **Dashboard**.
+  - **Workers KV:** elevated 5xx because its gateway depends on the core proxy.
+  - **Access:** widespread authentication failures until 13:05 (existing sessions unaffected).
+  - **Email Security:** reduced spam-detection accuracy for a time; no critical customer impact observed.
+  - CDN latency also rose, because debugging and observability systems consumed lots of CPU enhancing uncaught errors.
+
+  ### Not an attack
+
+  > "The issue was not caused, directly or indirectly, by a cyber attack or malicious activity of any kind."
+
+  ### Remediation Cloudflare announced
+
+  - Harden ingestion of **Cloudflare-generated** configuration files "in the same way we would for user-generated input."
+  - Enable more **global kill switches** for features.
+  - Stop core dumps and error reports from overwhelming system resources.
+  - Review failure modes for error conditions across all core proxy modules.
+replay_steps:
+  - order: 1
+    time: "11:05"
+    component: ClickHouse permissions
+    component_kind: config
+    state: healthy
+    caption: A permissions change makes users' access to underlying r0 tables explicit, rolled out node by node.
+    connections: [Feature file job]
+  - order: 2
+    time: Every 5 min
+    component: Feature file job
+    component_kind: database
+    state: failing
+    caption: The metadata query doesn't filter by database, so updated nodes return duplicate columns and the file doubles.
+    connections: [Core proxies]
+    quick: true
+  - order: 3
+    time: "11:20–11:28"
+    component: Core proxies
+    component_kind: cdn
+    state: down
+    caption: The file exceeds the 200-feature limit. FL2 calls unwrap() on the error and panics, returning 5xx.
+    connections: [Visitors, Workers KV and Access]
+    quick: true
+  - order: 4
+    time: "11:28+"
+    component: Visitors
+    component_kind: user
+    state: down
+    caption: Sites behind Cloudflare show error pages. Turnstile fails, so Dashboard logins fail too.
+    connections: []
+  - order: 5
+    time: "11:32–13:05"
+    component: Core proxies
+    component_kind: cdn
+    state: degraded
+    caption: Good and bad files alternate every five minutes, so the network flickers. A coincidental status page outage suggests an attack.
+    connections: []
+  - order: 6
+    time: "13:05"
+    component: Workers KV and Access
+    component_kind: server
+    state: recovering
+    caption: Both are switched to an older proxy version, reducing their impact.
+    connections: []
+  - order: 7
+    time: "14:24"
+    component: Feature file job
+    component_kind: database
+    state: recovering
+    caption: New file generation is stopped and a known-good file is inserted into the distribution queue.
+    connections: [Core proxies]
+    quick: true
+  - order: 8
+    time: "14:30"
+    component: Core proxies
+    component_kind: cdn
+    state: recovering
+    caption: The good file is live globally and the core proxy restarts. Main impact resolved.
+    connections: [Visitors]
+  - order: 9
+    time: "17:06"
+    component: Visitors
+    component_kind: user
+    state: healthy
+    caption: The remaining services are restarted. All systems are normal.
+    connections: []
+    quick: true
+impact:
+  affected: Visitors to Cloudflare-proxied sites worldwide, plus Turnstile, Workers KV, Access, Dashboard logins and Email Security features; customers on the older FL proxy got zero bot scores.
+  duration: Main impact about 3 hours (~11:28 to 14:30 UTC); all services restored at 17:06 UTC.
+  cost: not disclosed
+lessons:
+  - Validate internally generated config as strictly as user input; size and shape checks catch doubled files.
+  - On bad config, keep running with the last known good version instead of crashing.
+  - Avoid unwrap or panic on hot paths; handle errors explicitly.
+  - Queries over metadata should be fully qualified (filter by database), or permission changes can alter results.
+  - Intermittent failure plus coincidences can mislead responders; follow the data, not the story.
+interview_questions:
+  - type: system design
+    question: A pipeline regenerates a config file every few minutes and pushes it to every server. How would you design it so a bad file can't take down the fleet?
+    model_answer: |
+      Validate at generation and again at load: schema, row counts, size and duplicate checks against expected ranges. Stage distribution with a canary set and automatic halt if error rates rise. On the consumer side, never crash on a bad file. Reject it, keep serving with the last known good version, and alert. Keep a global kill switch to freeze distribution and pin a known-good file. Make generation queries robust (fully qualified names) and test them against permission changes. Cloudflare's fix list matches: harden ingestion of internal config like user input and add kill switches.
+    key_points:
+      - Validation at generation and at load
+      - Staged distribution with automatic halt
+      - Fail safe to last known good config
+      - Global kill switch and pinning
+  - type: debugging
+    question: Your service fails, recovers, then fails again every few minutes. How do you reason about the cause?
+    model_answer: |
+      A periodic pattern suggests something periodic: a scheduled job, cache expiry, config refresh, or a partial rollout where some nodes behave differently. At Cloudflare, the file was regenerated every five minutes, and whether it was bad depended on which ClickHouse node ran the query during a gradual permissions rollout. Correlate failure onsets with job schedules and recent changes, check whether outputs differ between runs, and freeze the periodic process to see if the pattern stops. Don't let coincidences like a status page outage push you toward the attack theory without evidence.
+    key_points:
+      - Periodic symptoms mean look for periodic processes
+      - Partial rollouts produce mixed good and bad outputs
+      - Freeze the suspected process to test the theory
+      - Beware confirmation bias from coincidences
+  - type: system design
+    question: The Bot Management module had a fixed 200-feature limit for memory preallocation. Was the limit itself the mistake?
+    model_answer: |
+      No. Limits are good: they bound memory and keep performance predictable, and 200 was well above the ~60 in use. The mistake was the failure mode. Exceeding the limit caused a panic that took down request handling, rather than rejecting the file and keeping the previous one. Good design keeps the limit, validates against it before loading, emits an alert, and degrades gracefully. Bot scoring being stale for a few minutes is far better than returning 5xx to everyone.
+    key_points:
+      - Limits are healthy for memory and performance
+      - The failure mode (panic) was the problem
+      - Validate before load and keep the previous version
+      - Graceful degradation over hard failure
+quiz:
+  - question: What made the feature file double in size?
+    options:
+      - A sudden increase in bot traffic
+      - A database permissions change made a metadata query return duplicate columns from another database
+      - An attacker injected extra features
+      - A compression bug
+    answer: 1
+    explanation: The query didn't filter by database name, so once r0 tables became visible it returned duplicates.
+  - question: Why did the proxy return 5xx errors instead of skipping the bad file?
+    options:
+      - It was designed to stop on any warning
+      - The file exceeded a 200-feature limit and the Rust code called unwrap() on the error, causing a panic
+      - The file was corrupted in transit
+      - Disk space ran out
+    answer: 1
+    explanation: The FL2 code panicked with "called Result::unwrap() on an Err value", failing requests that depended on the bots module.
+  - question: Why did the network keep failing and recovering at first?
+    options:
+      - Engineers kept rebooting servers
+      - The file was regenerated every five minutes and was only bad when the query ran on an updated ClickHouse node
+      - The DDoS attack came in waves
+      - Traffic dipped at night
+    answer: 1
+    explanation: The permissions change was rolling out gradually, so good and bad files alternated until every node produced bad ones.
+  - question: Which remediation did Cloudflare list first?
+    options:
+      - Remove Bot Management entirely
+      - Harden ingestion of Cloudflare-generated config files the same way as user-generated input
+      - Move off ClickHouse
+      - Increase the feature limit to 10,000
+    answer: 1
+    explanation: Cloudflare said it would treat its own generated config like user input and add more global kill switches.
+go_deeper: []
+sources:
+  - title: Cloudflare outage on November 18, 2025
+    url: https://blog.cloudflare.com/18-november-2025-outage/
+    type: postmortem
+    source: Cloudflare Blog
+    checked: 2026-11-25
+status: published
+reviewed_by_owner: false
