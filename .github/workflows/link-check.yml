@@ -1,0 +1,43 @@
+# Monthly (spec section 8): re-check every link. Dead links open an issue; files whose links all
+# passed get their `checked` dates refreshed in a pull request.
+name: Monthly link check
+on:
+  schedule:
+    - cron: '0 7 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Check links
+        id: check
+        run: node scripts/pipeline/links-check.ts --update-checked || echo "dead=true" >> "$GITHUB_OUTPUT"
+      - name: Open issue for dead links
+        if: steps.check.outputs.dead == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create links --color d93f0b --description "Dead or changed links" --force
+          gh issue create --title "Dead links found $(date +%Y-%m-%d)" --body-file pipeline/out/link-report.md --label links
+      - uses: peter-evans/create-pull-request@v7
+        with:
+          branch: pipeline/link-dates
+          branch-suffix: timestamp
+          delete-branch: true
+          add-paths: src/content/incidents/*.yaml
+          commit-message: Refresh link-checked dates
+          title: Refresh link-checked dates
+          body-path: pipeline/out/link-report.md
+          labels: automated

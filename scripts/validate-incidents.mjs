@@ -6,6 +6,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { load as yamlLoad } from 'js-yaml';
 import { incidentSchema } from '../src/lib/schema.ts';
+import { checkUrl } from './pipeline/lib/http.ts';
 
 const DIR = 'src/content/incidents';
 const args = process.argv.slice(2);
@@ -36,21 +37,10 @@ for (const file of files) {
 }
 
 if (checkLinks) {
-  const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
   const jobs = parsed.flatMap(({ file, d }) => [...d.sources, ...d.go_deeper].map((l) => ({ file, url: l.url })));
-  // Some sites (e.g. sec.gov) reject browser-like bots but accept a declared bot UA, so try both.
-  const BOT_UA = 'FaultLineLinkChecker/1.0 (+https://example.com)';
-  const statusOf = async (url, ua) => {
-    const res = await fetch(url, { redirect: 'follow', headers: { 'User-Agent': ua, Accept: 'text/html,*/*' }, signal: AbortSignal.timeout(30000) });
-    await res.body?.cancel();
-    return res.status;
-  };
   const check = async ({ file, url }) => {
-    try {
-      let status = await statusOf(url, UA);
-      if (status !== 200) status = await statusOf(url, BOT_UA);
-      if (status !== 200) fail(file, `HTTP ${status} ${url}`);
-    } catch (e) { fail(file, `fetch failed ${url}: ${e.cause?.code ?? e.message}`); }
+    const status = await checkUrl(url);
+    if (status !== 200) fail(file, `HTTP ${status || 'no response'} ${url}`);
   };
   for (let i = 0; i < jobs.length; i += 8) await Promise.all(jobs.slice(i, i + 8).map(check));
   console.log(`checked ${jobs.length} links`);

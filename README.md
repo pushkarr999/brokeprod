@@ -72,6 +72,55 @@ An incident counts as **cleared** once you've read at least one depth and answer
 
 Rules live in [src/lib/game.ts](src/lib/game.ts) (pure, shared). Browser storage and awards are in [src/scripts/progress.ts](src/scripts/progress.ts), and the player is [src/scripts/replay.ts](src/scripts/replay.ts).
 
+## What's built (Phase 3): content automation
+
+Everything runs in GitHub Actions. You review and merge pull requests; merging publishes.
+
+| Workflow | When | What it does |
+|---|---|---|
+| `collect.yml` | daily | Reads every feed and caches the last 10 days of items (news feeds only list their latest few stories). |
+| `weekly.yml` | Mondays 06:00 UTC | The spec §10 pipeline, then opens a PR with new incident files and a review summary. |
+| `backfill.yml` | manual | Runs the same pipeline over 292 archive postmortems, 25 per run, and opens one PR per batch. |
+| `link-check.yml` | 1st of the month | Re-checks every link. Opens an issue for dead ones and a PR refreshing `checked` dates. |
+| `ci.yml` | every PR / push | Type check, schema check, pipeline tests, site build, and HTTP 200 check on links in changed files. |
+
+**Weekly pipeline** ([scripts/pipeline/run.ts](scripts/pipeline/run.ts)):
+
+1. **Fetch:** 11 verified feeds (Cloudflare, Google Cloud, AWS post-event summaries, GitHub availability, Meta, Slack, Azure, CISA KEV, GitHub critical advisories, BleepingComputer, The Record), plus the daily inbox.
+2. **Filter:** drop duplicates of existing incidents (same URL, same CVE, or similar title + company + date). Score each item with keyword heuristics. Then Claude triages the shortlist into generate / watch / skip.
+3. **Wait for facts:** a real web search looks for the official postmortem or advisory. An entry is generated only with at least one official source or two established outlets. Otherwise it goes to the watch queue in `pipeline/state.json` for up to 6 weeks.
+4. **Generate:** Claude writes every field from the fetched source text only, as structured output, with unknowns as "not disclosed". The prompt includes the house style and an example entry.
+5. **Links:** go-deeper articles come only from search results (never model text) and must return HTTP 200 and match the incident. YouTube videos come from the Data API and are kept only if the title clearly matches.
+6. **Validate:** the site's strict schema, with one repair round, then live link checks.
+7. **PR:** files, plus a summary listing sources and the model's "check before merging" notes.
+
+**Run locally:**
+
+```bash
+npm run test:pipeline                 # unit + integration tests (fake Claude, no network)
+npm run pipeline:dry                  # read live feeds, show the shortlist; no API calls, no writes
+ANTHROPIC_API_KEY=... npm run pipeline:weekly -- --max 2 --budget 2
+node scripts/pipeline/backfill.ts build                       # rebuild the archive queue
+ANTHROPIC_API_KEY=... node scripts/pipeline/backfill.ts run --batch 3 --budget 3
+npm run pipeline:links                # monthly link check
+```
+
+**Setup (owner):**
+
+1. Push the repo to GitHub.
+2. In Settings → Actions → General, allow GitHub Actions to create pull requests.
+3. Add repository secrets:
+   - `ANTHROPIC_API_KEY` (required).
+   - `YOUTUBE_API_KEY` (optional; videos are skipped without it).
+   - `PIPELINE_PR_TOKEN` (optional). A fine-grained token with contents and pull-request write access, so CI also runs on the bot's PRs; PRs opened with the default token skip CI.
+4. Connect the repo to Cloudflare Pages or Vercel (build command `npm run build`, output `dist`) so merges publish automatically.
+
+**Model and cost:**
+
+- The default model is `claude-opus-5-5`, with server-side fallbacks for refusals. Override it with the `PIPELINE_MODEL` env var.
+- Each run stops at a budget cap: weekly $5, backfill $40 by default. It writes whatever finished before the cap.
+- The system prompt is cached across incidents in a run.
+
 ## Project layout
 
 ```
@@ -82,4 +131,7 @@ src/components/          cards, badges, severity meter, logo
 src/scripts/             client code: progress store, incident page, replay player, pixel icons
 src/styles/              global.css (tokens + RPG windows), game.css (quiz, player, game UI)
 scripts/                 validate-incidents.mjs, smoke.mjs
+scripts/pipeline/        weekly run, daily collect, backfill, link check, lib/, tests
+pipeline/                state.json (watch queue), backfill queue + progress
+.github/workflows/       ci, collect, weekly, backfill, link-check
 ```

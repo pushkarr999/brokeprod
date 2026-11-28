@@ -1,0 +1,56 @@
+# One-off backfill (spec section 10): run the pipeline over the archive lists in batches.
+# Start it from the Actions tab; each run opens one pull request.
+name: Backfill archive
+on:
+  workflow_dispatch:
+    inputs:
+      batch:
+        description: Entries to process this run
+        default: '25'
+      budget:
+        description: Maximum estimated API spend (USD)
+        default: '40'
+      search:
+        description: Web-search for extra sources and links (costs more)
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Run backfill batch
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: node scripts/pipeline/backfill.ts run --batch "${{ inputs.batch }}" --budget "${{ inputs.budget }}" ${{ !inputs.search && '--no-search' || '' }}
+      - name: Schema check
+        run: node scripts/validate-incidents.mjs
+      - name: Read PR title
+        id: meta
+        run: echo "title=$(node -p "require('./pipeline/out/result.json').title")" >> "$GITHUB_OUTPUT"
+      - uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.PIPELINE_PR_TOKEN || github.token }}
+          branch: pipeline/backfill
+          branch-suffix: timestamp
+          delete-branch: true
+          add-paths: |
+            src/content/incidents/*.yaml
+            pipeline/backfill-progress.json
+            pipeline/backfill-queue.json
+          commit-message: ${{ steps.meta.outputs.title }}
+          title: ${{ steps.meta.outputs.title }}
+          body-path: pipeline/out/summary.md
+          labels: content, automated, backfill

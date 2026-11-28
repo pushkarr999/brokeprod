@@ -1,0 +1,62 @@
+# Weekly content pipeline (spec section 10): fetch -> filter -> wait for facts -> generate ->
+# find + verify links -> validate -> open a pull request for the owner to review and merge.
+name: Weekly incident pipeline
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      max:
+        description: Maximum new incidents
+        default: '5'
+      budget:
+        description: Maximum estimated API spend (USD)
+        default: '5'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache/restore@v4
+        with:
+          path: pipeline/out/inbox.json
+          key: inbox-${{ github.run_id }}
+          restore-keys: inbox-
+      - name: Collect latest items
+        run: node scripts/pipeline/collect.ts
+      - name: Run pipeline
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: node scripts/pipeline/run.ts --max "${{ inputs.max || '5' }}" --budget "${{ inputs.budget || '5' }}"
+      - name: Schema check
+        run: node scripts/validate-incidents.mjs
+      - name: Read PR title
+        id: meta
+        run: echo "title=$(node -p "require('./pipeline/out/result.json').title")" >> "$GITHUB_OUTPUT"
+      - name: Open pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          # A personal access token lets CI run on the bot's PR; GITHUB_TOKEN works but skips CI.
+          token: ${{ secrets.PIPELINE_PR_TOKEN || github.token }}
+          branch: pipeline/weekly
+          branch-suffix: timestamp
+          delete-branch: true
+          add-paths: |
+            src/content/incidents/*.yaml
+            pipeline/state.json
+          commit-message: ${{ steps.meta.outputs.title }}
+          title: ${{ steps.meta.outputs.title }}
+          body-path: pipeline/out/summary.md
+          labels: content, automated

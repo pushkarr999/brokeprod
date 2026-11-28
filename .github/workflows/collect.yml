@@ -1,0 +1,28 @@
+# Daily: collect recent feed items into a cached inbox. News feeds only list their latest few
+# stories, so collecting every day lets the weekly run see the whole week.
+name: Collect feed items
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache/restore@v4
+        with:
+          path: pipeline/out/inbox.json
+          key: inbox-${{ github.run_id }}
+          restore-keys: inbox-
+      - run: node scripts/pipeline/collect.ts
+      - uses: actions/cache/save@v4
+        with:
+          path: pipeline/out/inbox.json
+          key: inbox-${{ github.run_id }}

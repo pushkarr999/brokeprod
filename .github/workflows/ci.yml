@@ -1,0 +1,30 @@
+# Checks every pull request (including the pipeline's) before it can be merged.
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Types + incident schema
+        run: npm run check
+      - name: Pipeline tests
+        run: npm run test:pipeline
+      - name: Build site + search index
+        run: npm run build
+      - name: Links in changed incidents return HTTP 200
+        if: github.event_name == 'pull_request'
+        run: |
+          files=$(git diff --name-only --diff-filter=AM "origin/${{ github.base_ref }}...HEAD" -- 'src/content/incidents/*.yaml')
+          if [ -n "$files" ]; then node scripts/validate-incidents.mjs --links $files; else echo "No incident files changed."; fi

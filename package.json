@@ -10,14 +10,25 @@
     "check": "astro check && node scripts/validate-incidents.mjs",
     "check:links": "node scripts/validate-incidents.mjs --links",
     "smoke": "node scripts/smoke.mjs",
-    "astro": "astro"
+    "astro": "astro",
+    "test:pipeline": "node --test scripts/pipeline/test/",
+    "pipeline:dry": "node scripts/pipeline/run.ts --dry-run",
+    "pipeline:weekly": "node scripts/pipeline/run.ts",
+    "pipeline:collect": "node scripts/pipeline/collect.ts",
+    "pipeline:backfill": "node scripts/pipeline/backfill.ts run",
+    "pipeline:links": "node scripts/pipeline/links-check.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "astro": "^7.4.13",
-    "marked": "^18.3.0"
+    "fast-xml-parser": "^5.12.1",
+    "marked": "^18.3.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^26.6.11",
     "js-yaml": "^5.5.0",
     "pagefind": "^1.6.0",
     "playwright-core": "^1.65.1",
