@@ -1,18 +1,19 @@
 // Claude API calls for the pipeline (spec section 10): triage, web search for sources/links,
 // and generating incident content as structured output.
 //
-// Model: claude-opus-5-5 by default (override with PIPELINE_MODEL). Server-side fallbacks are
+// Model: claude-sonnet-5-5 by default (override with PIPELINE_MODEL, e.g. claude-opus-5-5). Server-side fallbacks are
 // enabled so a safety-classifier refusal on a security write-up is retried automatically.
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { GeneratedIncident, TriageResult } from './gen-schema.ts';
 
-export const MODEL = process.env.PIPELINE_MODEL || 'claude-opus-5-5';
+export const MODEL = process.env.PIPELINE_MODEL || 'claude-sonnet-5-5';
 const BETAS = ['server-side-fallback-2026-07-01'];
 
 // Approximate USD per million tokens for the budget guard. Check the pricing page and
 // update if you change PIPELINE_MODEL. Web search is billed per search on top of tokens.
-const PRICE = { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 };
+// Defaults are Claude Sonnet 5.5 rates ($2 in / $10 out, cache reads $0.10, 5-minute cache writes 1.25x).
+const PRICE = { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 };
 const SEARCH_USD = Number(process.env.PIPELINE_SEARCH_USD || 0.01);
 
 export interface SearchResult { url: string; title: string; pageAge: string | null }

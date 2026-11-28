@@ -117,7 +117,8 @@ npm run pipeline:links                # monthly link check
 
 **Model and cost:**
 
-- The default model is `claude-opus-5-5`, with server-side fallbacks for refusals. Override it with the `PIPELINE_MODEL` env var.
+- The default model is `claude-sonnet-5-5`, with server-side fallbacks for refusals. Override it with the `PIPELINE_MODEL` env var (for example `claude-opus-5-5`). If you change it, update the price constants in `scripts/pipeline/lib/claude.ts` so the budget cap stays accurate.
+- The pipeline calls the Claude API, which is billed separately from a Claude Pro/Max subscription and needs API credits.
 - Each run stops at a budget cap: weekly $5, backfill $40 by default. It writes whatever finished before the cap.
 - The system prompt is cached across incidents in a run.
 
