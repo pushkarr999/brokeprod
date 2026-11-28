@@ -167,6 +167,18 @@ const filters = [
 </style>
 
 <script>
+  import { load, getIndex } from '../scripts/progress.ts';
+  import { isCleared } from '../lib/game.ts';
+  getIndex().then((index) => {
+    const p = load();
+    index.forEach((e) => {
+      if (!isCleared(p.incidents[e.id], e)) return;
+      const item = document.querySelector<HTMLElement>(`.timeline .item[data-id="${e.id}"]`);
+      item?.classList.add('is-cleared');
+      item?.querySelector('.item-title')?.setAttribute('aria-label', `${e.title} (cleared)`);
+    });
+  });
+
   type Filters = Record<string, string>;
   const form = document.getElementById('controls') as HTMLFormElement;
   const q = document.getElementById('q') as HTMLInputElement;

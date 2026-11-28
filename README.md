@@ -45,6 +45,33 @@ The validator also checks that the id matches the filename, `date` matches `date
 - **Explore:** a timeline from 1988 to today with markers sized by severity. Filter by type, root cause, company, technology, difficulty and era; the URL keeps the filter state so you can share it. Pagefind full-text search.
 - **Seed archive:** 53 incidents, 1988–2025, written from official postmortems, government advisories (CISA, NVD, SEC, UK NAO), vendor reports and Wikipedia.
 
+## What's built (Phase 2)
+
+- **Replay player** (spec §6):
+  - **Display:** a diagram of the incident's components drawn with 8×8 pixel-art icons, coloured by state as the failure spreads, with arrows to what each step affects. A clickable step timeline sits underneath.
+  - **Controls:** play/pause, next, previous, restart and speed. Keyboard (← → space Home) and swipe on touch screens.
+  - **Predict mode:** asks "What breaks next?" before failing steps. The options come from the incident's own components, generated at build time, and the hint arrows are hidden until you answer.
+  - **Depth and fallback:** quick depth plays the key steps only. The server-rendered step list stays as the no-JavaScript fallback.
+- **Quiz:** clickable answers with instant feedback and explanations, saved per incident.
+- **Interview prep:** after revealing the model answer, rate yourself got it / partly / missed.
+- **XP and levels** (Intern → Principal), saved in `localStorage`:
+
+  | Action | XP |
+  |---|---|
+  | Read a depth to the end (quick 10, engineer 20, deep 30) | × 0.8 to 1.6 by severity |
+  | Finish a replay | 15 |
+  | Correct prediction | 5 |
+  | Correct quiz answer | 10 |
+  | Interview self-rating (got it / partly / missed) | 10 / 6 / 3 |
+
+  Each award counts once per incident. Reading XP needs the end of the text on screen and a minimum time on the tab, based on its length.
+- **Badges:** 21 badges covering root-cause families, the pre-2000 era, completing each world, and skills (predictions, quiz, interview, deep dives).
+- **Progress everywhere:** a level and XP bar in the header, pop-ups for XP, level-ups and badges, stars on cleared tiles and timeline entries, and a "continue / up next" card on the home page. The profile page shows your level ladder, stats, progress per world, badges, incidents in progress, and a reset button.
+
+An incident counts as **cleared** once you've read at least one depth and answered every quiz question.
+
+Rules live in [src/lib/game.ts](src/lib/game.ts) (pure, shared). Browser storage and awards are in [src/scripts/progress.ts](src/scripts/progress.ts), and the player is [src/scripts/replay.ts](src/scripts/replay.ts).
+
 ## Project layout
 
 ```
@@ -52,6 +79,7 @@ src/content/incidents/   incident YAML files
 src/lib/                 schema, taxonomy, data helpers
 src/pages/               index, explore, incidents/[id], 404
 src/components/          cards, badges, severity meter, logo
-src/styles/global.css    design tokens + RPG-window look
+src/scripts/             client code: progress store, incident page, replay player, pixel icons
+src/styles/              global.css (tokens + RPG windows), game.css (quiz, player, game UI)
 scripts/                 validate-incidents.mjs, smoke.mjs
 ```

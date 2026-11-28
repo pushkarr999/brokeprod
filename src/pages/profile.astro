@@ -1,0 +1,211 @@
+---
+import Base from '../layouts/Base.astro';
+import { BADGES, LEVELS } from '../lib/game.ts';
+import { TYPE_META, INCIDENT_TYPES } from '../lib/taxonomy.ts';
+
+const familyLabel = { root: 'Root cause', era: 'Era', world: 'World', skill: 'Skill' } as const;
+const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+---
+<Base title="Your profile" description="Your level, XP, badges and progress through every incident world. Saved in this browser.">
+  <h1 class="profile-h">Your profile</h1>
+  <p class="muted lead">Progress is saved in this browser only. Accounts that sync across devices come later.</p>
+
+  <noscript><p class="window">Your profile needs JavaScript, because progress is stored in your browser.</p></noscript>
+
+  <section class="window level-card" aria-labelledby="lvl-h">
+    <p class="kicker">Level <span id="lvl-num">1</span> of {LEVELS.length}</p>
+    <h2 id="lvl-h" class="lvl-name">Intern</h2>
+    <div class="bar" aria-hidden="true"><span class="fill"></span></div>
+    <p class="lvl-meta"><strong id="xp">0</strong> XP<span id="to-next"></span></p>
+    <ol class="ladder" aria-label="All levels">
+      {LEVELS.map((l, i) => <li data-i={i}><span class="ladder-name">{l.name}</span><span class="ladder-xp">{l.xp} XP</span></li>)}
+    </ol>
+  </section>
+
+  <section class="section" aria-labelledby="stats-h">
+    <div class="section-head"><h2 id="stats-h">Stats</h2></div>
+    <dl class="stats">
+      <div class="window"><dt>Incidents cleared</dt><dd id="s-cleared">0</dd></div>
+      <div class="window"><dt>Quiz accuracy</dt><dd id="s-quiz">–</dd></div>
+      <div class="window"><dt>Correct predictions</dt><dd id="s-pred">0</dd></div>
+      <div class="window"><dt>Interview answers rated</dt><dd id="s-int">0</dd></div>
+      <div class="window"><dt>Replays finished</dt><dd id="s-replay">0</dd></div>
+      <div class="window"><dt>Deep dives read</dt><dd id="s-deep">0</dd></div>
+    </dl>
+  </section>
+
+  <section class="section" aria-labelledby="worlds-h">
+    <div class="section-head"><h2 id="worlds-h">Worlds</h2></div>
+    <div class="world-bars">
+      {INCIDENT_TYPES.map((t) => (
+        <div class={`window wbar t-${t}`} data-type={t}>
+          <div class="wbar-head"><span>{TYPE_META[t].glyph} {TYPE_META[t].region}</span><span class="wbar-count">0 / 0</span></div>
+          <div class="bar" aria-hidden="true"><span class="fill"></span></div>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="badges-h">
+    <div class="section-head"><h2 id="badges-h">Badges</h2><span class="muted" id="badge-count"></span></div>
+    <ul class="badges">
+      {BADGES.map((b) => (
+        <li class={`window award fam-${b.family}`} data-id={b.id}>
+          <span class="medal" aria-hidden="true">{initials(b.name)}</span>
+          <div class="badge-body">
+            <p class="badge-name">{b.name}</p>
+            <p class="badge-how">{b.how}</p>
+            <p class="badge-prog"><span class="badge-fam">{familyLabel[b.family]}</span><span class="badge-num"></span></p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="section" aria-labelledby="inprog-h">
+    <div class="section-head"><h2 id="inprog-h">In progress</h2></div>
+    <ul class="inprog" id="inprog"></ul>
+    <p class="muted" id="inprog-empty">Nothing in progress. Pick a level on the <a href="/">world map</a>.</p>
+  </section>
+
+  <section class="section danger">
+    <button type="button" class="reset" id="reset">Reset all progress</button>
+  </section>
+</Base>
+
+<script>
+  import { load, getIndex, reset } from '../scripts/progress.ts';
+  import { BADGES, levelFor, stats, isCleared, isStarted } from '../lib/game.ts';
+
+  const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
+
+  async function render() {
+    const p = load();
+    const index = await getIndex();
+    const lv = levelFor(p.xp);
+    $('#lvl-num').textContent = String(lv.number);
+    $('.lvl-name').textContent = lv.name;
+    $('#xp').textContent = String(p.xp);
+    $('#to-next').textContent = lv.next ? `, ${lv.toNext} XP to ${lv.next}` : ', top level reached';
+    $('.level-card .fill').style.width = `${Math.round(lv.fraction * 100)}%`;
+    document.querySelectorAll<HTMLElement>('.ladder li').forEach((li) => {
+      const i = Number(li.dataset.i);
+      li.classList.toggle('reached', i <= lv.index);
+      li.classList.toggle('current', i === lv.index);
+    });
+
+    const st = stats(p, index);
+    $('#s-cleared').textContent = `${st.cleared} / ${index.length}`;
+    $('#s-quiz').textContent = st.quizAnswered ? `${Math.round((st.quizCorrect / st.quizAnswered) * 100)}% (${st.quizCorrect}/${st.quizAnswered})` : '–';
+    $('#s-pred').textContent = st.predictionsMade ? `${st.predictionsCorrect} / ${st.predictionsMade}` : '0';
+    $('#s-int').textContent = String(st.interviewRated);
+    $('#s-replay').textContent = String(st.replaysDone);
+    $('#s-deep').textContent = String(st.deepReads);
+
+    document.querySelectorAll<HTMLElement>('.wbar').forEach((w) => {
+      const pool = index.filter((e) => e.type === w.dataset.type);
+      const done = pool.filter((e) => isCleared(p.incidents[e.id], e)).length;
+      w.querySelector('.wbar-count')!.textContent = `${done} / ${pool.length}`;
+      (w.querySelector('.fill') as HTMLElement).style.width = pool.length ? `${(done / pool.length) * 100}%` : '0';
+    });
+
+    let earned = 0;
+    BADGES.forEach((b) => {
+      const li = document.querySelector<HTMLElement>(`.award[data-id="${b.id}"]`)!;
+      const [have, goal] = b.measure(p, index);
+      const got = goal > 0 && have >= goal;
+      if (got) earned++;
+      li.classList.toggle('earned', got);
+      li.querySelector('.badge-num')!.textContent = got ? 'Earned' : `${Math.min(have, goal)} / ${goal}`;
+      li.setAttribute('aria-label', `${b.name}: ${got ? 'earned' : `locked, ${Math.min(have, goal)} of ${goal}`}. ${b.how}`);
+    });
+    $('#badge-count').textContent = `${earned} of ${BADGES.length} earned`;
+
+    const list = $('#inprog');
+    list.replaceChildren();
+    const inprog = index
+      .filter((e) => isStarted(p.incidents[e.id]) && !isCleared(p.incidents[e.id], e))
+      .sort((a, b) => (p.incidents[b.id]?.visitedAt ?? 0) - (p.incidents[a.id]?.visitedAt ?? 0));
+    inprog.forEach((e) => {
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.href = `/incidents/${e.id}/`;
+      a.textContent = e.title;
+      const ip = p.incidents[e.id];
+      const meta = document.createElement('span');
+      meta.className = 'muted';
+      meta.textContent = ` quiz ${Object.keys(ip.quiz).length}/${e.quizCount}${Object.keys(ip.read).length ? '' : ', not read yet'}`;
+      li.append(a, meta);
+      list.append(li);
+    });
+    $('#inprog-empty').hidden = inprog.length > 0;
+  }
+
+  $('#reset').addEventListener('click', () => {
+    if (confirm('Reset all XP, badges and progress saved in this browser? This cannot be undone.')) reset();
+  });
+  render();
+  window.addEventListener('fl:progress', render);
+</script>
+
+<style>
+  .profile-h { margin-top: 8px; }
+  .lead { font-size: var(--t-1); max-width: 60ch; }
+  .level-card { max-width: 760px; border-top: 8px solid var(--gold); }
+  .kicker { margin: 0; font-family: var(--font-display); color: var(--gold); font-size: var(--t-0); }
+  .lvl-name { font-size: var(--t-4); margin: 4px 0 12px; }
+  .bar { height: 14px; background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.3); }
+  .bar .fill { display: block; height: 100%; width: 0; background: var(--gold); transition: width .5s; }
+  @media (prefers-reduced-motion: reduce) { .bar .fill { transition: none; } }
+  .lvl-meta { margin: 8px 0 0; color: var(--ink-soft); }
+  .lvl-meta strong { color: var(--ink); font-family: var(--font-display); font-size: var(--t-2); }
+  .ladder { list-style: none; padding: 0; margin: 18px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .ladder li { display: grid; padding: 6px 10px; border: 2px solid rgba(255,255,255,.2); border-radius: 4px; opacity: .55; font-size: var(--t-0); }
+  .ladder li.reached { opacity: 1; }
+  .ladder li.current { border-color: var(--gold); }
+  .ladder-name { font-family: var(--font-display); font-weight: 600; }
+  .ladder-xp { color: var(--ink-faint); }
+
+  .stats { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); margin: 0; }
+  .stats .window { padding: 14px 16px; }
+  .stats dt { font-family: var(--font-display); font-size: var(--t-0); color: var(--ink-soft); }
+  .stats dd { margin: 4px 0 0; font-family: var(--font-display); font-size: var(--t-3); font-weight: 600; }
+
+  .world-bars { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+  .wbar { padding: 14px 16px; border-left: 6px solid var(--type); }
+  .wbar-head { display: flex; justify-content: space-between; font-family: var(--font-display); margin-bottom: 8px; }
+  .wbar .fill { background: var(--type); }
+
+  .badges { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); }
+  .award { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; opacity: .6; }
+  .award.earned { opacity: 1; }
+  .medal {
+    flex: none; width: 52px; height: 52px; display: grid; place-items: center;
+    font-family: var(--font-display); font-weight: 700; font-size: var(--t-1);
+    color: #10123a; background: var(--medal); border: 3px solid #fff;
+    box-shadow: 0 0 0 2px var(--win-edge), inset -4px -4px 0 rgba(0,0,0,.25), inset 4px 4px 0 rgba(255,255,255,.35);
+    clip-path: polygon(20% 0, 80% 0, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0 80%, 0 20%);
+    filter: grayscale(1) brightness(.6);
+  }
+  .award.earned .medal { filter: none; }
+  .fam-root { --medal: var(--c-vuln); }
+  .fam-era { --medal: var(--c-outage); }
+  .fam-world { --medal: var(--c-supply); }
+  .fam-skill { --medal: var(--gold); }
+  .badge-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .badge-body p { margin: 0; }
+  .badge-name { font-family: var(--font-display); font-weight: 600; font-size: var(--t-1); }
+  .badge-how { color: var(--ink-soft); font-size: var(--t-0); margin-top: 2px !important; }
+  .badge-prog { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px !important; font-size: var(--t-0); font-family: var(--font-display); }
+  .badge-fam { color: var(--ink-faint); }
+  .award.earned .badge-num { color: var(--s-healthy); }
+
+  .inprog { padding-left: 1.2em; }
+  .inprog li { margin-bottom: 6px; }
+  .danger { margin-top: 48px; }
+  .reset {
+    font: inherit; font-family: var(--font-display); color: var(--s-down); background: none;
+    border: 2px solid var(--s-down); border-radius: 4px; padding: 6px 14px; cursor: pointer;
+  }
+  .reset:hover { background: color-mix(in srgb, var(--s-down) 15%, transparent); }
+</style>

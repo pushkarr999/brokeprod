@@ -33,6 +33,12 @@ const firstYear = all[0]?.data.date.slice(0, 4);
     </div>
   </section>
 
+  <section class="window continue" id="continue" hidden aria-live="polite">
+    <p class="continue-kicker"></p>
+    <a class="continue-link" href="#"></a>
+    <p class="continue-meta muted"></p>
+  </section>
+
   <section class="overworld" aria-labelledby="map-h">
     <h2 id="map-h" class="visually-hidden">World map</h2>
     <div class="worlds">
@@ -44,13 +50,13 @@ const firstYear = all[0]?.data.date.slice(0, 4);
           </div>
           {w.levels.length > 0 ? (
             <>
-              <p class="world-sub">{w.levels.length} {w.levels.length === 1 ? 'incident' : 'incidents'}, easiest first</p>
+              <p class="world-sub">{w.levels.length} {w.levels.length === 1 ? 'incident' : 'incidents'}, easiest first<span class="world-progress" data-type={w.type}></span></p>
               <ol class="levels">
                 {w.levels.map((e, i) => (
                   <li>
-                    <a class={`level d-${e.data.difficulty}`} href={`/incidents/${e.id}/`} title={`${e.data.title} (${e.data.difficulty})`}>
+                    <a class={`level d-${e.data.difficulty}`} href={`/incidents/${e.id}/`} title={`${e.data.title} (${e.data.difficulty})`} data-id={e.id}>
                       <span aria-hidden="true">{i + 1}</span>
-                      <span class="visually-hidden">{e.data.title}, {e.data.difficulty}</span>
+                      <span class="visually-hidden">{e.data.title}, {e.data.difficulty}<span class="level-status"></span></span>
                     </a>
                   </li>
                 ))}
@@ -66,7 +72,7 @@ const firstYear = all[0]?.data.date.slice(0, 4);
       ))}
     </div>
     <p class="legend muted">
-      Tiles get darker as levels get harder. Nothing is locked: jump in anywhere.
+      Tiles get darker as levels get harder. ★ means cleared (read it and answered its quiz). Nothing is locked: jump in anywhere.
     </p>
   </section>
 
@@ -86,7 +92,69 @@ const firstYear = all[0]?.data.date.slice(0, 4);
   </section>
 </Base>
 
+<script>
+  import { load, getIndex } from '../scripts/progress.ts';
+  import { isCleared, isStarted } from '../lib/game.ts';
+
+  async function render() {
+    const index = await getIndex();
+    if (!index.length) return;
+    const byId = new Map(index.map((e) => [e.id, e]));
+    const p = load();
+    const tiles = [...document.querySelectorAll<HTMLAnchorElement>('.level[data-id]')];
+    const perType: Record<string, [number, number]> = {};
+    for (const t of tiles) {
+      const e = byId.get(t.dataset.id!);
+      if (!e) continue;
+      const ip = p.incidents[e.id];
+      const cleared = isCleared(ip, e);
+      const started = !cleared && isStarted(ip);
+      t.classList.toggle('is-cleared', cleared);
+      t.classList.toggle('is-started', started);
+      t.querySelector('.level-status')!.textContent = cleared ? ', cleared' : started ? ', in progress' : '';
+      const c = (perType[e.type] ??= [0, 0]);
+      c[1]++;
+      if (cleared) c[0]++;
+    }
+    document.querySelectorAll<HTMLElement>('.world-progress').forEach((el) => {
+      const c = perType[el.dataset.type!];
+      el.textContent = c && c[0] ? `, ${c[0]} cleared` : '';
+    });
+
+    // Continue where you left off: last visited incident if not cleared, else the next uncleared level.
+    const box = document.getElementById('continue')!;
+    const last = p.lastVisited ? byId.get(p.lastVisited) : undefined;
+    const anyProgress = Object.keys(p.incidents).length > 0;
+    if (!anyProgress) { box.hidden = true; return; }
+    let target = last && !isCleared(p.incidents[last.id], last) ? last : undefined;
+    let kicker = 'Continue where you left off';
+    if (!target) {
+      const nextTile = tiles.find((t) => { const e = byId.get(t.dataset.id!); return e && !isCleared(p.incidents[e.id], e); });
+      target = nextTile ? byId.get(nextTile.dataset.id!) : undefined;
+      kicker = 'Up next';
+    }
+    if (!target) { kicker = 'Every incident cleared. Nice work!'; }
+    box.querySelector('.continue-kicker')!.textContent = kicker;
+    const link = box.querySelector<HTMLAnchorElement>('.continue-link')!;
+    if (target) {
+      link.href = `/incidents/${target.id}/`;
+      link.textContent = `▶ ${target.title}`;
+      link.hidden = false;
+    } else link.hidden = true;
+    const cleared = index.filter((e) => isCleared(p.incidents[e.id], e)).length;
+    box.querySelector('.continue-meta')!.textContent = `${cleared} of ${index.length} incidents cleared, ${p.xp} XP`;
+    box.hidden = false;
+  }
+  render();
+  window.addEventListener('fl:progress', render);
+</script>
+
 <style>
+  .continue { margin: 0 0 32px; max-width: 760px; display: grid; gap: 4px; border-left: 8px solid var(--gold); }
+  .continue-kicker { margin: 0; font-family: var(--font-display); color: var(--gold); font-size: var(--t-0); }
+  .continue-link { font-family: var(--font-display); font-size: var(--t-2); font-weight: 600; color: var(--ink); text-decoration: none; }
+  .continue-link:hover { color: var(--gold); text-decoration: underline; }
+  .continue-meta { margin: 0; font-size: var(--t-0); }
   .hero { padding: 40px 0 36px; max-width: 760px; }
   .hero h1 { font-size: clamp(2.2rem, 7vw, 4.2rem); line-height: 1.02; margin-bottom: 18px; text-shadow: 4px 4px 0 var(--win-edge); }
   .hero-sub { font-size: var(--t-2); line-height: 1.45; color: var(--ink-soft); max-width: 40ch; }
@@ -102,6 +170,7 @@ const firstYear = all[0]?.data.date.slice(0, 4);
 
   .levels { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
   .level {
+    position: relative;
     display: grid; place-items: center;
     width: 40px; height: 40px;
     font-family: var(--font-display); font-size: var(--t-1); text-decoration: none;

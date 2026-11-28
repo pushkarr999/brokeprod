@@ -131,3 +131,5 @@ html:not(.js) .read-end { display: none; }
   color: var(--gold); text-shadow: 0 0 0 #000, 1px 1px 0 #000;
 }
 .level.is-started { outline: 2px dashed var(--gold); outline-offset: 2px; }
+
+.timeline .item.is-cleared .item-title::after { content: ' ★'; color: var(--gold); }

@@ -53,8 +53,8 @@ for (const [name, viewport] of Object.entries(viewports)) {
   await page.goto(`${base}/incidents/${sample}/`);
   await page.evaluate(() => { try { localStorage.clear(); } catch {} });
   await page.reload();
-  const visibleSteps = () => page.locator('.replay .step:visible').count();
-  const total = await page.locator('.replay .step').count();
+  const visibleSteps = () => page.locator('.pips .pip').count(); // player timeline: one pip per step at this depth
+  const total = await page.locator('ol.replay .step').count();
   const quick = await visibleSteps();
   check(quick > 0 && quick < total, `[${name}] quick depth shows key replay steps only (${quick}/${total})`);
   await page.getByRole('tab', { name: /Deep dive/ }).click();
@@ -64,8 +64,6 @@ for (const [name, viewport] of Object.entries(viewports)) {
   await page.getByRole('tab', { name: /Engineer/ }).focus();
   await page.keyboard.press('ArrowLeft');
   check(await page.locator('#panel-quick').isVisible(), `[${name}] arrow keys move between depth tabs`);
-  await page.locator('#quiz details summary').first().click();
-  check(await page.locator('#quiz details').first().evaluate((d) => d.open), `[${name}] quiz answer reveals`);
   await noHScroll('incident page');
 
   // Explore: filters, search, empty state, URL state
@@ -87,6 +85,73 @@ for (const [name, viewport] of Object.entries(viewports)) {
   await page.waitForTimeout(800);
   check(await page.locator('#empty').isVisible(), `[${name}] empty state shows for no results`);
   await noHScroll('explore');
+
+  // ---------- Phase 2: game mechanics ----------
+  await page.evaluate(() => { try { localStorage.clear(); } catch {} });
+  await page.goto(`${base}/incidents/morris-worm-1988/`);
+  check(await page.locator('.hud').isVisible(), `[${name}] HUD shows level and XP`);
+  check(await page.locator('.player').isVisible(), `[${name}] replay player mounts (list hidden)`);
+  check(!(await page.locator('ol.replay').isVisible()), `[${name}] fallback step list is hidden when the player runs`);
+  const nodes = await page.locator('.diagram .node').count();
+  check(nodes >= 3, `[${name}] diagram draws component nodes (${nodes})`);
+  await page.getByRole('button', { name: 'Next step' }).click();
+  check((await page.locator('.d-count').textContent())?.startsWith('Step 2'), `[${name}] next advances the replay`);
+  await page.getByRole('button', { name: 'Previous step' }).click();
+  check((await page.locator('.d-count').textContent())?.startsWith('Step 1'), `[${name}] previous goes back`);
+  await page.locator('.player').focus();
+  await page.keyboard.press('ArrowRight');
+  check((await page.locator('.d-count').textContent())?.startsWith('Step 2'), `[${name}] arrow key steps the replay`);
+  await page.getByRole('tab', { name: /Deep dive/ }).click(); // all steps, so there are breaking steps to predict
+  await page.getByRole('button', { name: 'Restart' }).click();
+  await page.locator('.predict-toggle input').check();
+  let asked = false;
+  const pipCount = await page.locator('.pips .pip').count();
+  for (let k = 0; k < pipCount * 2 + 2; k++) {
+    if (await page.locator('.predict').isVisible()) {
+      asked = true;
+      await page.locator('.p-opts .opt').first().click();
+      check(await page.locator('.p-opts .opt.is-correct').count() === 1, `[${name}] predict reveals the right answer`);
+      await page.locator('.p-continue').click();
+      continue;
+    }
+    const n = page.getByRole('button', { name: 'Next step' });
+    if (await n.isDisabled()) break;
+    await n.click();
+  }
+  check(asked, `[${name}] predict mode asks "What breaks next?"`);
+  check(await page.locator('#replay.replay-done').count() === 1, `[${name}] finishing the replay is recorded`);
+  const quiz = page.locator('.quiz > li');
+  const qn = await quiz.count();
+  for (let k = 0; k < qn; k++) {
+    const a = Number(await quiz.nth(k).getAttribute('data-answer'));
+    await quiz.nth(k).locator('.opt').nth(a).click();
+  }
+  check(await page.locator('.quiz .answered-right').count() === qn, `[${name}] quiz gives instant feedback on every question`);
+  await page.locator('#interview details summary').first().click();
+  await page.locator('#interview .rate button[data-rating="got"]').first().click();
+  check(await page.locator('#interview .rate.is-rated').count() === 1, `[${name}] interview self-rating records`);
+  const xp = await page.evaluate(() => JSON.parse(localStorage.getItem('faultline:progress:v1') || '{}').xp || 0);
+  check(xp > 0, `[${name}] XP is saved to localStorage (${xp})`);
+  await page.reload();
+  check(await page.locator('.quiz .answered-right').count() === qn, `[${name}] quiz answers persist after reload`);
+  // reading XP: wait out the minimum time at the end of the quick panel
+  await page.getByRole('tab', { name: /Quick/ }).click();
+  await page.locator('#panel-quick .read-end').scrollIntoViewIfNeeded();
+  const minS = Number(await page.locator('#panel-quick').getAttribute('data-min-seconds'));
+  await page.waitForTimeout((minS + 2) * 1000);
+  check(await page.locator('#panel-quick .read-end.is-read').count() === 1, `[${name}] reading to the end earns XP after ${minS}s`);
+  await page.goto(`${base}/`);
+  await page.waitForTimeout(400);
+  check(await page.locator('.level.is-cleared').count() === 1, `[${name}] cleared incident gets a star on the world map`);
+  check(await page.locator('#continue').isVisible(), `[${name}] home shows continue / up next`);
+  await page.goto(`${base}/profile/`);
+  await page.waitForTimeout(400);
+  check(await page.locator('.award.earned').count() >= 1, `[${name}] profile shows an earned badge`);
+  await noHScroll('profile');
+  page.once('dialog', (d) => d.accept());
+  await page.locator('#reset').click();
+  await page.waitForTimeout(200);
+  check((await page.locator('#xp').textContent()) === '0', `[${name}] reset clears progress`);
 
   check(errors.length === 0, `[${name}] no JavaScript errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);
 
