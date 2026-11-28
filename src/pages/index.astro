@@ -91,12 +91,12 @@ const firstYear = all[0]?.data.date.slice(0, 4);
   .hero h1 { font-size: clamp(2.2rem, 7vw, 4.2rem); line-height: 1.02; margin-bottom: 18px; text-shadow: 4px 4px 0 var(--win-edge); }
   .hero-sub { font-size: var(--t-2); line-height: 1.45; color: var(--ink-soft); max-width: 40ch; }
   .hero-cta { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; margin-top: 26px; }
-  .hero-link { font-family: var(--font-pixel); font-size: var(--t-1); }
+  .hero-link { font-family: var(--font-display); font-size: var(--t-1); }
 
   .worlds { display: grid; gap: 28px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); }
   .world { border-top: 8px solid var(--type); display: flex; flex-direction: column; gap: 12px; }
   .world-head { display: grid; gap: 2px; }
-  .world-n { font-family: var(--font-pixel); font-size: var(--t-0); color: var(--type); }
+  .world-n { font-family: var(--font-display); font-size: var(--t-0); color: var(--type); }
   .world-name { font-size: var(--t-3); margin: 0; }
   .world-sub { margin: 0; color: var(--ink-soft); font-size: var(--t-0); }
 
@@ -104,7 +104,7 @@ const firstYear = all[0]?.data.date.slice(0, 4);
   .level {
     display: grid; place-items: center;
     width: 40px; height: 40px;
-    font-family: var(--font-pixel); font-size: var(--t-1); text-decoration: none;
+    font-family: var(--font-display); font-size: var(--t-1); text-decoration: none;
     color: #10123a;
     border: 3px solid var(--frame);
     box-shadow: 0 0 0 2px var(--win-edge), inset -4px -4px 0 rgba(0,0,0,.28), inset 4px 4px 0 rgba(255,255,255,.35);
@@ -114,7 +114,7 @@ const firstYear = all[0]?.data.date.slice(0, 4);
   .level.d-advanced { background: color-mix(in srgb, var(--type) 45%, #10123a); color: var(--ink); }
   .level:hover { transform: translateY(-3px); color: #10123a; background: #fff; }
   @media (prefers-reduced-motion: reduce) { .level:hover { transform: none; } }
-  .world-start { font-family: var(--font-pixel); color: var(--ink); text-decoration: none; margin-top: auto; }
+  .world-start { font-family: var(--font-display); color: var(--ink); text-decoration: none; margin-top: auto; }
   .world-start:hover { color: var(--gold); }
   .legend { margin-top: 18px; font-size: var(--t-0); }
 

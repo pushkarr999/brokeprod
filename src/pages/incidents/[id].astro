@@ -186,14 +186,14 @@ const sections = [
 <style>
   .incident-head { margin-top: 8px; border-top: 8px solid var(--type); }
   .head-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
-  .head-date { font-family: var(--font-pixel); color: var(--ink-soft); }
+  .head-date { font-family: var(--font-display); color: var(--ink-soft); }
   .tagline { font-size: var(--t-2); color: var(--ink-soft); max-width: 46ch; line-height: 1.4; }
   .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px 24px; margin: 18px 0 0; }
-  .facts dt { font-family: var(--font-pixel); font-size: var(--t-0); color: var(--ink-faint); }
+  .facts dt { font-family: var(--font-display); font-size: var(--t-0); color: var(--ink-faint); }
   .facts dd { margin: 2px 0 0; font-size: var(--t-0); text-transform: none; }
 
   .incident-grid { display: grid; gap: 28px; margin-top: 28px; }
-  .quest-log ul { list-style: none; margin: 0; padding: 0; font-family: var(--font-pixel); }
+  .quest-log ul { list-style: none; margin: 0; padding: 0; font-family: var(--font-display); }
   .quest-log li a { display: block; padding: 3px 0 3px 20px; color: var(--ink-soft); text-decoration: none; position: relative; }
   .quest-log li a:hover, .quest-log li a:focus-visible { color: var(--ink); }
   .quest-log li a:hover::before, .quest-log li a:focus-visible::before { content: '▶'; position: absolute; left: 0; font-size: .7em; top: .55em; color: var(--gold); }
@@ -208,7 +208,7 @@ const sections = [
   /* Depth menu */
   .depth-menu { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
   .depth-menu button {
-    font-family: var(--font-pixel); font-size: var(--t-1); color: var(--ink-soft);
+    font-family: var(--font-display); font-size: var(--t-1); color: var(--ink-soft);
     background: rgba(0,0,0,.22); border: 2px solid transparent; border-radius: 4px;
     padding: 8px 12px 8px 10px; display: inline-flex; align-items: baseline; gap: 8px; cursor: pointer;
   }
@@ -226,10 +226,10 @@ const sections = [
   .replay { list-style: none; margin: 0; padding: 0; counter-reset: step; }
   .step { display: grid; grid-template-columns: 84px 1fr; gap: 14px; padding: 12px 0; border-top: 2px dashed rgba(255,255,255,.14); }
   .step:first-child { border-top: 0; }
-  .step-time { font-family: var(--font-pixel); font-size: var(--t-0); color: var(--ink-faint); padding-top: 3px; }
+  .step-time { font-family: var(--font-display); font-size: var(--t-0); color: var(--ink-faint); padding-top: 3px; }
   .step-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
-  .step-component { font-family: var(--font-pixel); font-size: var(--t-1); }
-  .state { font-family: var(--font-pixel); font-size: var(--t-0); padding: 0 6px; border-radius: 3px; color: #10123a; background: var(--st); }
+  .step-component { font-family: var(--font-display); font-size: var(--t-1); }
+  .state { font-family: var(--font-display); font-size: var(--t-0); padding: 0 6px; border-radius: 3px; color: #10123a; background: var(--st); }
   .step p { margin: 0; }
   .step-arrows { font-size: var(--t-0); color: var(--ink-faint); margin-top: 4px !important; }
   .s-healthy { --st: var(--s-healthy); } .s-degraded { --st: var(--s-degraded); } .s-failing { --st: var(--s-failing); }
@@ -237,7 +237,7 @@ const sections = [
   @media (max-width: 520px) { .step { grid-template-columns: 1fr; gap: 4px; } }
 
   .impact { margin: 0; display: grid; gap: 14px; }
-  .impact dt { font-family: var(--font-pixel); color: var(--gold); }
+  .impact dt { font-family: var(--font-display); color: var(--gold); }
   .impact dd { margin: 2px 0 0; max-width: var(--measure); }
 
   .lessons { margin: 0; padding-left: 1.2em; max-width: var(--measure); }
@@ -246,23 +246,23 @@ const sections = [
 
   .quiz, .interview { margin: 0; padding-left: 1.4em; max-width: var(--measure); }
   .quiz > li, .interview > li { margin-bottom: 26px; }
-  .quiz > li::marker, .interview > li::marker { font-family: var(--font-pixel); color: var(--gold); }
+  .quiz > li::marker, .interview > li::marker { font-family: var(--font-display); color: var(--gold); }
   .q { font-weight: 700; margin-bottom: 8px; }
   .options { list-style: none; padding: 0; margin: 0 0 10px; }
   .options li { padding: 6px 10px; margin-bottom: 6px; background: rgba(0,0,0,.22); border-radius: 4px; }
   .options li::before { content: '▷ '; color: var(--ink-faint); }
-  details summary { cursor: pointer; font-family: var(--font-pixel); color: var(--gold); }
+  details summary { cursor: pointer; font-family: var(--font-display); color: var(--gold); }
   details[open] summary { margin-bottom: 8px; }
   .quiz li:has(details[open]) .options .is-answer { outline: 2px solid var(--s-healthy); }
-  .qtype { font-family: var(--font-pixel); font-size: var(--t-0); color: var(--ink-faint); }
-  .kp-title { font-family: var(--font-pixel); margin: 12px 0 4px; }
+  .qtype { font-family: var(--font-display); font-size: var(--t-0); color: var(--ink-faint); }
+  .kp-title { font-family: var(--font-display); margin: 12px 0 4px; }
   .kp { margin: 0; padding-left: 1.2em; }
   .kp li::marker { content: '✓ '; color: var(--s-healthy); }
 
   .links { list-style: none; margin: 0; padding: 0; }
   .links li { display: grid; gap: 2px; padding: 10px 0; border-top: 2px dashed rgba(255,255,255,.14); }
   .links li:first-child { border-top: 0; }
-  .link-type { font-family: var(--font-pixel); font-size: var(--t-0); color: var(--ink-faint); }
+  .link-type { font-family: var(--font-display); font-size: var(--t-0); color: var(--ink-faint); }
   .link-src { font-size: var(--t-0); }
   .related-title { margin-top: 28px; }
   .related { margin-top: 14px; }

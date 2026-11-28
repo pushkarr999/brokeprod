@@ -29,7 +29,7 @@
   --s-compromised: #d48cff;
   --s-recovering: #5cc8ff;
 
-  --font-pixel: 'Pixelify Sans', 'Courier New', monospace;
+  --font-display: 'Chakra Petch', 'Segoe UI', system-ui, sans-serif;
   --font-text: 'Atkinson Hyperlegible', system-ui, sans-serif;
 
   /* Type scale (perfect fourth, 1.333) */
@@ -79,7 +79,7 @@ a:hover { color: #fff; }
 }
 
 h1, h2, h3, h4 {
-  font-family: var(--font-pixel);
+  font-family: var(--font-display);
   font-weight: 600;
   line-height: 1.15;
   margin: 0 0 0.5em;
@@ -116,7 +116,7 @@ p { margin: 0 0 1em; }
 .window > :last-child { margin-bottom: 0; }
 
 .window-title {
-  font-family: var(--font-pixel);
+  font-family: var(--font-display);
   font-size: var(--t-2);
   margin: 0 0 14px;
   color: var(--ink);
@@ -126,7 +126,7 @@ p { margin: 0 0 1em; }
 .site-header { padding: 18px 0; }
 .site-header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .logo {
-  font-family: var(--font-pixel);
+  font-family: var(--font-display);
   font-weight: 700;
   font-size: var(--t-2);
   color: var(--ink);
@@ -134,7 +134,7 @@ p { margin: 0 0 1em; }
   display: inline-flex; align-items: center; gap: 10px;
 }
 .logo-mark { width: 28px; height: 28px; flex: none; }
-.nav { display: flex; gap: 4px; flex-wrap: wrap; font-family: var(--font-pixel); font-size: var(--t-1); }
+.nav { display: flex; gap: 4px; flex-wrap: wrap; font-family: var(--font-display); font-size: var(--t-1); }
 .nav a {
   color: var(--ink-soft);
   text-decoration: none;
@@ -156,7 +156,7 @@ p { margin: 0 0 1em; }
 /* ---------- Type badge + severity meter ---------- */
 .badge {
   display: inline-flex; align-items: center; gap: 6px;
-  font-family: var(--font-pixel);
+  font-family: var(--font-display);
   font-size: var(--t-0);
   padding: 2px 8px;
   border: 2px solid currentColor;
@@ -186,14 +186,14 @@ p { margin: 0 0 1em; }
 .card:hover { color: var(--ink); }
 .card .badge { align-self: flex-start; }
 .card:hover .card-title { text-decoration: underline; text-decoration-color: var(--type); }
-.card-title { font-family: var(--font-pixel); font-size: var(--t-2); line-height: 1.2; margin: 0; }
+.card-title { font-family: var(--font-display); font-size: var(--t-2); line-height: 1.2; margin: 0; }
 .card-tag { color: var(--ink-soft); font-size: var(--t-0); margin: 0; }
 .card-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: var(--t-0); color: var(--ink-faint); margin-top: auto; }
 
 /* ---------- Buttons / menu choices ---------- */
 .btn {
   display: inline-block;
-  font-family: var(--font-pixel);
+  font-family: var(--font-display);
   font-size: var(--t-1);
   color: #10123a;
   background: var(--gold);
