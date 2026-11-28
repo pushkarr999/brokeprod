@@ -3,7 +3,7 @@
 export const BROWSER_UA =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 // Some sites (e.g. sec.gov) reject browser-like bots but accept a declared bot UA.
-export const BOT_UA = 'BrokeProdLinkChecker/1.0 (+https://github.com/)';
+export const BOT_UA = 'BrokeProdLinkChecker/1.0 (+https://github.com/pushkarr999/brokeprod)';
 
 export interface Fetched {
   ok: boolean;
