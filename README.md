@@ -123,12 +123,20 @@ npm run pipeline:links             # monthly link check
 
 **Usage limits:** the weekly run shares your Pro plan's usage limits with your own Claude chats. That's why it writes at most 3 incidents and runs overnight. If the limit is hit mid-run, whatever finished still goes into the PR. Start a run by hand from the Actions tab (Weekly incident writer → Run workflow) to choose a different number.
 
+## What's built (Phase 4): interview mode and growth
+
+- **Interview practice** (`/interview/`): all 159 interview questions in one deck, filtered by question type, world and difficulty. You can type an answer, reveal the model answer next to it, and rate yourself for XP. Keyboard shortcuts work, and there's an end-of-deck summary with a "practise the ones I missed" button. It's a plain list without JavaScript.
+- **Share images**: a 1200×630 retro card for each incident, and one for the site, rendered at build time with satori and resvg ([src/lib/og.ts](src/lib/og.ts)). The fonts are vendored in `src/assets/fonts` under the OFL. Every page has `og:image` and `twitter:card` tags.
+- **Social drafts** (`/drafts/`, noindex, not linked): a ready-to-paste LinkedIn and X post for each incident, built only from its own fields ([src/lib/social.ts](src/lib/social.ts)). The weekly PR summary includes drafts for new incidents.
+- **Email signup**: a box on the home page and a compact one on other pages. Addresses go to the Cloudflare D1 database `brokeprod-signups` through the Pages Function [functions/api/subscribe.ts](functions/api/subscribe.ts), with a honeypot, validation and de-duplication. Nothing is sent until about 1,000 signups. Check with `npm run signups:count` or `npm run signups:export` (needs `wrangler login`).
+- **Launch kit**: Show HN, Reddit, dev.to and LinkedIn drafts, plus a pre-launch checklist, in [docs/launch-kit.md](docs/launch-kit.md).
+
 ## Project layout
 
 ```
 src/content/incidents/   incident YAML files
 src/lib/                 schema, taxonomy, data helpers
-src/pages/               index, explore, incidents/[id], 404
+src/pages/               index, explore, interview, profile, drafts, incidents/[id], og/[id].png, 404
 src/components/          cards, badges, severity meter, logo
 src/scripts/             client code: progress store, incident page, replay player, pixel icons
 src/styles/              global.css (tokens + RPG windows), game.css (quiz, player, game UI)
@@ -136,5 +144,8 @@ scripts/                 validate-incidents.mjs, smoke.mjs
 scripts/pipeline/        candidates, source, finish, decide, summarize, collect, backfill queue, link check, lib/, tests
 pipeline/                state.json (watch queue), backfill queue + progress; work/ (local, ignored)
 .claude/commands/        write-incidents.md: the writer's instructions (weekly run and /write-incidents)
+functions/api/           subscribe.ts (Cloudflare Pages Function for signups)
+db/                      schema.sql (D1 signups table)
+docs/                    launch-kit.md
 .github/workflows/       ci, collect, weekly, link-check
 ```
