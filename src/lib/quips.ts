@@ -30,3 +30,10 @@ export const PREDICT_WRONG = ['Plot twist.', 'Nobody expects the cascading failu
 
 /** Severity 1-5 as plain words. */
 export const SEVERITY_LABELS = ['', 'Someone noticed', 'A few angry posts', 'Status page turned red', 'Front-page news', 'History books'] as const;
+
+/** End-of-deck lines on the interview page, by share of "got it" answers. */
+export const INTERVIEW_DONE = {
+  great: ['The panel would like to schedule a final round.', 'Offer letter incoming. Probably.', 'You answered like someone who has been paged at 3am.'],
+  ok: ['Solid. A few more reps and you are dangerous.', 'Not bad. The interviewer nodded twice.', 'Good run. Rate, rinse, repeat.'],
+  rough: ['Every great engineer bombed an interview once. Or twice.', 'That was the practice round. That is the point.', "Blameless review: you'll do better next time."],
+} as const;

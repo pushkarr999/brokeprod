@@ -157,6 +157,29 @@ for (const [name, viewport] of Object.entries(viewports)) {
   await page.waitForTimeout(200);
   check((await page.locator('#xp').textContent()) === '0', `[${name}] reset clears progress`);
 
+  // ---------- Phase 4: interview practice ----------
+  await page.goto(`${base}/interview/`);
+  await page.waitForTimeout(300);
+  const ivTotal = await page.locator('.iv-q').count();
+  check((await page.locator('.iv-q:visible').count()) === 1 && ivTotal >= 100, `[${name}] interview deck shows one card at a time (${ivTotal} questions)`);
+  await page.selectOption('#f-qtype', 'security');
+  const secPos = await page.locator('#iv-pos').textContent();
+  const secTotal = Number(secPos?.match(/of (\d+)/)?.[1]);
+  check(secTotal > 0 && secTotal < ivTotal && page.url().includes('qtype=security'), `[${name}] interview filter narrows the deck (${secTotal}) and is in the URL`);
+  await page.keyboard.press('r');
+  check(await page.locator('.iv-q:visible .iv-answer').evaluate((d) => d.open), `[${name}] R reveals the model answer`);
+  await page.keyboard.press('1');
+  await page.waitForTimeout(200);
+  const ivXp = await page.evaluate(() => JSON.parse(localStorage.getItem('brokeprod:progress:v1') || '{}').xp);
+  check(ivXp > 0 && (await page.locator('#iv-rated-n').textContent()) === '1', `[${name}] rating an interview answer earns XP (${ivXp})`);
+  await page.keyboard.press('n');
+  check((await page.locator('#iv-pos').textContent())?.startsWith('Question 2'), `[${name}] N moves to the next question`);
+  await page.check('#f-new');
+  const left = Number((await page.locator('#iv-pos').textContent())?.match(/of (\d+)/)?.[1]);
+  check(left === secTotal - 1, `[${name}] "only unrated" hides answered questions (${left})`);
+  await noHScroll('interview');
+  await page.evaluate(() => { try { localStorage.clear(); } catch {} });
+
   check(errors.length === 0, `[${name}] no JavaScript errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);
 
   // 404 (checked after the error assertion: the browser logs the 404 itself)

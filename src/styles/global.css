@@ -148,6 +148,11 @@ p { margin: 0 0 1em; }
   position: absolute; left: 4px; top: 50%; transform: translateY(-50%);
   font-size: 0.7em; color: var(--gold);
 }
+@media (max-width: 480px) {
+  .nav { gap: 0; }
+  .nav a { padding: 6px 6px 6px 16px; }
+  .nav a[aria-current='page']::before, .nav a:hover::before { left: 2px; }
+}
 
 /* ---------- Menu cursor (the one animated thing) ---------- */
 @keyframes blink { 50% { opacity: 0; } }

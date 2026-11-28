@@ -1,0 +1,359 @@
+---
+// Interview practice (spec section 7 and 11): questions from every incident in one deck.
+// Without JavaScript this is a plain list with expandable model answers.
+import Base from '../layouts/Base.astro';
+import { getIncidents, md, TYPE_META } from '../lib/incidents.ts';
+import { INCIDENT_TYPES, QUESTION_TYPES, DIFFICULTIES } from '../lib/taxonomy.ts';
+
+const all = await getIncidents();
+const questions = all.flatMap((e) => e.data.interview_questions.map((q, qi) => ({ e, q, qi })));
+const count = (pred: (x: (typeof questions)[number]) => boolean) => questions.filter(pred).length;
+const qtypes = QUESTION_TYPES.filter((t) => questions.some((x) => x.q.type === t));
+---
+<Base title="Interview practice" description={`${questions.length} interview questions from ${all.length} real outages, breaches and exploits. Answer, reveal the model answer, and rate yourself.`}>
+  <div class="iv-page">
+  <div class="iv-head">
+    <h1>Interview practice</h1>
+    <p class="muted lead">
+      {questions.length} questions from {all.length} real incidents. Answer out loud or type it, reveal the model answer, then be honest
+      with yourself.
+    </p>
+    <p class="iv-rated" id="iv-rated" hidden>You've rated <strong id="iv-rated-n">0</strong> of {questions.length}.</p>
+  </div>
+
+  <form class="window iv-controls" id="iv-controls" onsubmit="return false" hidden>
+    <div class="iv-filters">
+      <div>
+        <label class="ctl-label" for="f-qtype">Question type</label>
+        <select id="f-qtype" name="qtype">
+          <option value="">Any ({questions.length})</option>
+          {qtypes.map((t) => <option value={t}>{t} ({count((x) => x.q.type === t)})</option>)}
+        </select>
+      </div>
+      <div>
+        <label class="ctl-label" for="f-world">World</label>
+        <select id="f-world" name="world">
+          <option value="">Any</option>
+          {INCIDENT_TYPES.map((t) => <option value={t}>{TYPE_META[t].region}</option>)}
+        </select>
+      </div>
+      <div>
+        <label class="ctl-label" for="f-difficulty">Difficulty</label>
+        <select id="f-difficulty" name="difficulty">
+          <option value="">Any</option>
+          {DIFFICULTIES.map((d) => <option value={d}>{d}</option>)}
+        </select>
+      </div>
+    </div>
+    <div class="iv-controls-foot">
+      <label class="iv-check"><input type="checkbox" id="f-new" name="new" /> Only questions I haven't rated</label>
+      <button type="button" class="linklike" id="shuffle">Shuffle</button>
+    </div>
+  </form>
+
+  <section class="window iv-stage" id="iv-stage" hidden>
+    <div class="iv-pos-row">
+      <span id="iv-pos" aria-live="polite">Question 1 of 1</span>
+      <span class="iv-keys muted">Keys: R reveal · 1 2 3 rate · N next</span>
+    </div>
+    <div class="bar" aria-hidden="true"><span class="fill" id="iv-fill"></span></div>
+  </section>
+
+  <section class="window iv-done" id="iv-done" hidden aria-live="polite">
+    <h2>Deck cleared</h2>
+    <p class="iv-done-quip" id="iv-done-quip"></p>
+    <ul class="iv-tally">
+      <li><strong id="t-got">0</strong> got it</li>
+      <li><strong id="t-partly">0</strong> partly</li>
+      <li><strong id="t-missed">0</strong> missed</li>
+    </ul>
+    <div class="iv-done-actions">
+      <button type="button" class="btn" id="redo-missed">Practise the ones I missed</button>
+      <button type="button" class="linklike" id="restart">Start the deck again</button>
+    </div>
+  </section>
+
+  <p class="window iv-empty" id="iv-empty" hidden>
+    No questions match. You've either rated everything here, or the filters are too picky.
+    <button type="button" class="linklike" id="clear">Clear filters</button>
+  </p>
+
+  <ol class="iv-list" id="iv-list">
+    {questions.map(({ e, q, qi }) => (
+      <li class={`window iv-q t-${e.data.type}`} data-id={e.id} data-q={qi} data-qtype={q.type} data-world={e.data.type} data-difficulty={e.data.difficulty}>
+        <p class="iv-meta">
+          <span class="qtype">{q.type}</span>
+          <span class="iv-from">from <a href={`/incidents/${e.id}/#interview`}>{e.data.title}</a></span>
+        </p>
+        <h2 class="iv-question">{q.question}</h2>
+        <details class="iv-answer">
+          <summary>Show model answer</summary>
+          <div class="prose"><Fragment set:html={md(q.model_answer)} /></div>
+          <p class="kp-title">A strong answer hits:</p>
+          <ul class="kp">{q.key_points.map((k) => <li>{k}</li>)}</ul>
+        </details>
+      </li>
+    ))}
+  </ol>
+  </div>
+</Base>
+
+<script>
+  import { incident, load, recordInterview } from '../scripts/progress.ts';
+  import { pick, INTERVIEW_DONE } from '../lib/quips.ts';
+  import type { Rating } from '../lib/game.ts';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const list = $('iv-list');
+  const all = [...list.querySelectorAll<HTMLLIElement>('.iv-q')];
+  const form = $<HTMLFormElement>('iv-controls');
+  const stage = $('iv-stage');
+  const done = $('iv-done');
+  const empty = $('iv-empty');
+  const selects = [...form.querySelectorAll<HTMLSelectElement>('select')];
+  const onlyNew = $<HTMLInputElement>('f-new');
+  const LABEL: Record<Rating, string> = { got: 'Got it', partly: 'Partly', missed: 'Missed it' };
+
+  let deck: HTMLLIElement[] = [];
+  let pos = 0;
+  let session: Record<string, Rating> = {}; // ratings given this session, by "id:q"
+  let order = all.slice();
+  let focusOnly: Set<string> | null = null; // "practise the ones I missed"
+
+  const keyOf = (li: HTMLElement) => `${li.dataset.id}:${li.dataset.q}`;
+  const savedRating = (li: HTMLElement): Rating | undefined => incident(li.dataset.id!).interview[li.dataset.q!];
+
+  function updateRated() {
+    const p = load();
+    const n = all.filter((li) => li.dataset.q! in (p.incidents[li.dataset.id!]?.interview ?? {})).length;
+    $('iv-rated-n').textContent = String(n);
+    $('iv-rated').hidden = false;
+  }
+
+  // ---------- Filters (kept in the URL, like the explore page) ----------
+  function readUrl() {
+    const sp = new URLSearchParams(location.search);
+    selects.forEach((s) => (s.value = sp.get(s.name) ?? ''));
+    onlyNew.checked = sp.get('new') === '1';
+  }
+  function writeUrl() {
+    const sp = new URLSearchParams();
+    selects.forEach((s) => s.value && sp.set(s.name, s.value));
+    if (onlyNew.checked) sp.set('new', '1');
+    history.replaceState(null, '', sp.size ? `?${sp}` : location.pathname);
+  }
+  function build() {
+    const f = Object.fromEntries(selects.map((s) => [s.name, s.value]));
+    deck = order.filter((li) =>
+      (!f.qtype || li.dataset.qtype === f.qtype) &&
+      (!f.world || li.dataset.world === f.world) &&
+      (!f.difficulty || li.dataset.difficulty === f.difficulty) &&
+      (!onlyNew.checked || !savedRating(li)) &&
+      (!focusOnly || focusOnly.has(keyOf(li))),
+    );
+    pos = 0;
+    session = {};
+    show();
+  }
+
+  // ---------- One card at a time ----------
+  function enhance(li: HTMLLIElement) {
+    if (li.dataset.ready) return;
+    li.dataset.ready = '1';
+    const details = li.querySelector('details')!;
+    const box = document.createElement('div');
+    box.className = 'iv-work';
+    box.innerHTML = `
+      <label class="ctl-label" for="ans-${keyOf(li)}">Your answer (optional, stays on this page)</label>
+      <textarea id="ans-${keyOf(li)}" rows="4" placeholder="Type it, or say it out loud. Nothing is sent anywhere."></textarea>
+      <button type="button" class="btn iv-reveal">Reveal model answer</button>`;
+    details.before(box);
+    const mine = document.createElement('div');
+    mine.className = 'iv-mine';
+    mine.hidden = true;
+    details.prepend(mine);
+    const rate = document.createElement('div');
+    rate.className = 'rate iv-rate';
+    rate.hidden = true;
+    rate.innerHTML = `<span class="rate-q">How did your answer compare?</span>
+      <button type="button" data-rating="got">1 · Got it</button>
+      <button type="button" data-rating="partly">2 · Partly</button>
+      <button type="button" data-rating="missed">3 · Missed it</button>
+      <span class="iv-prev muted"></span>`;
+    details.after(rate);
+    const next = document.createElement('button');
+    next.type = 'button';
+    next.className = 'btn iv-next';
+    next.textContent = 'Next question';
+    next.hidden = true;
+    rate.after(next);
+
+    box.querySelector('.iv-reveal')!.addEventListener('click', () => reveal(li));
+    rate.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => rateCard(li, b.dataset.rating as Rating)));
+    next.addEventListener('click', () => go(1));
+  }
+
+  function reveal(li: HTMLLIElement) {
+    const details = li.querySelector('details')!;
+    if (details.open && !li.querySelector<HTMLElement>('.iv-rate')!.hidden) return;
+    const typed = li.querySelector('textarea')!.value.trim();
+    const mine = li.querySelector<HTMLElement>('.iv-mine')!;
+    mine.hidden = !typed;
+    mine.innerHTML = '';
+    if (typed) {
+      const h = document.createElement('p');
+      h.className = 'kp-title';
+      h.textContent = 'You said:';
+      const p = document.createElement('p');
+      p.className = 'iv-mine-text';
+      p.textContent = typed;
+      const m = document.createElement('p');
+      m.className = 'kp-title';
+      m.textContent = 'Model answer:';
+      mine.append(h, p, m);
+    }
+    details.open = true;
+    li.querySelector<HTMLElement>('.iv-reveal')!.hidden = true;
+    const rate = li.querySelector<HTMLElement>('.iv-rate')!;
+    rate.hidden = false;
+    const prev = savedRating(li);
+    rate.querySelector('.iv-prev')!.textContent = prev ? `Last time: ${LABEL[prev]}` : '';
+    rate.querySelector<HTMLButtonElement>('button')!.focus();
+  }
+
+  function rateCard(li: HTMLLIElement, r: Rating) {
+    session[keyOf(li)] = r;
+    recordInterview(li.dataset.id!, Number(li.dataset.q), r); // XP only the first time a question is rated
+    li.querySelectorAll<HTMLButtonElement>('.iv-rate button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.rating === r)));
+    const next = li.querySelector<HTMLButtonElement>('.iv-next')!;
+    next.textContent = pos + 1 < deck.length ? 'Next question' : 'Finish the deck';
+    next.hidden = false;
+    next.focus();
+    updateRated();
+  }
+
+  function show() {
+    all.forEach((li) => (li.hidden = true));
+    done.hidden = true;
+    empty.hidden = deck.length > 0;
+    stage.hidden = deck.length === 0;
+    if (!deck.length) return;
+    if (pos >= deck.length) return finish();
+    const li = deck[pos];
+    enhance(li);
+    li.hidden = false;
+    $('iv-pos').textContent = `Question ${pos + 1} of ${deck.length}`;
+    $('iv-fill').style.width = `${(pos / deck.length) * 100}%`;
+  }
+
+  function go(step: number) {
+    pos = Math.max(0, Math.min(deck.length, pos + step));
+    show();
+    if (pos < deck.length) deck[pos].querySelector<HTMLElement>('.iv-question')?.scrollIntoView({ block: 'nearest' });
+  }
+
+  function finish() {
+    all.forEach((li) => (li.hidden = true));
+    stage.hidden = true;
+    const vals = Object.values(session);
+    const n = (r: Rating) => vals.filter((v) => v === r).length;
+    $('t-got').textContent = String(n('got'));
+    $('t-partly').textContent = String(n('partly'));
+    $('t-missed').textContent = String(n('missed'));
+    const share = vals.length ? n('got') / vals.length : 0;
+    $('iv-done-quip').textContent = pick(share >= 0.7 ? INTERVIEW_DONE.great : share >= 0.4 ? INTERVIEW_DONE.ok : INTERVIEW_DONE.rough);
+    $('redo-missed').hidden = !vals.some((v) => v !== 'got');
+    done.hidden = false;
+    done.focus?.();
+  }
+
+  // ---------- Wire up ----------
+  list.classList.add('is-deck');
+  form.hidden = false;
+  readUrl();
+  updateRated();
+  build();
+
+  form.addEventListener('change', () => { focusOnly = null; writeUrl(); build(); });
+  $('shuffle').addEventListener('click', () => {
+    order = all.slice().sort(() => Math.random() - 0.5);
+    build();
+  });
+  $('clear').addEventListener('click', () => { form.reset(); focusOnly = null; writeUrl(); build(); });
+  $('restart').addEventListener('click', () => { focusOnly = null; build(); });
+  $('redo-missed').addEventListener('click', () => {
+    focusOnly = new Set(Object.entries(session).filter(([, r]) => r !== 'got').map(([k]) => k));
+    build();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const t = e.target as HTMLElement;
+    if (e.metaKey || e.ctrlKey || e.altKey || /^(TEXTAREA|INPUT|SELECT)$/.test(t.tagName)) return;
+    const li = deck[pos];
+    if (!li || li.hidden) return;
+    const revealed = !li.querySelector<HTMLElement>('.iv-rate')!.hidden;
+    const k = e.key.toLowerCase();
+    if (k === 'r' && !revealed) reveal(li);
+    else if (revealed && ['1', '2', '3'].includes(k)) rateCard(li, (['got', 'partly', 'missed'] as Rating[])[Number(k) - 1]);
+    else if (k === 'n' || e.key === 'ArrowRight') go(1);
+    else if (k === 'p' || e.key === 'ArrowLeft') go(-1);
+    else return;
+    e.preventDefault();
+  });
+</script>
+
+<style is:global>
+  .iv-page .iv-head { margin: 8px 0 22px; }
+  .iv-page .lead { font-size: var(--t-2); max-width: 52ch; line-height: 1.4; }
+  .iv-page .iv-rated { font-family: var(--font-display); color: var(--gold); margin: 8px 0 0; }
+
+  .iv-page .iv-controls { margin-bottom: 20px; }
+  .iv-page .iv-filters { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); }
+  .iv-page .ctl-label { display: block; font-family: var(--font-display); font-size: var(--t-0); color: var(--ink-soft); margin-bottom: 4px; }
+  .iv-page select, .iv-page textarea {
+    width: 100%; font: inherit; font-size: 16px; color: var(--ink);
+    background: rgba(0, 0, 0, 0.32); border: 2px solid rgba(255, 255, 255, 0.35); border-radius: 4px; padding: 8px 10px;
+  }
+  .iv-page textarea { resize: vertical; min-height: 6em; line-height: 1.45; }
+  .iv-page select:focus, .iv-page textarea:focus { border-color: var(--gold); outline: none; }
+  .iv-page select option { background: #151a63; }
+  .iv-page .iv-controls-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+  .iv-page .iv-check { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
+  .iv-page .iv-check input { width: 18px; height: 18px; accent-color: var(--gold); }
+  .iv-page .linklike {
+    font: inherit; font-family: var(--font-display); color: var(--gold); background: none; border: 0; padding: 0;
+    text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+  }
+
+  .iv-page .iv-stage { padding-top: 12px; padding-bottom: 12px; margin-bottom: 14px; }
+  .iv-page .iv-pos-row { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-family: var(--font-display); margin-bottom: 8px; }
+  .iv-page .iv-keys { font-size: var(--t-0); }
+  @media (hover: none) { .iv-page .iv-keys { display: none; } }
+
+  .iv-page .iv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+  .iv-page .iv-q { border-top: 6px solid var(--type, var(--gold)); }
+  .iv-page .iv-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 6px; font-size: var(--t-0); }
+  .iv-page .qtype { font-family: var(--font-display); color: var(--type, var(--gold)); text-transform: capitalize; }
+  .iv-page .iv-from { color: var(--ink-faint); }
+  .iv-page .iv-question { font-size: var(--t-3); line-height: 1.3; margin: 0 0 14px; max-width: 40ch; }
+  .iv-page .is-deck .iv-question { font-size: var(--t-4); }
+  .iv-page details summary { cursor: pointer; font-family: var(--font-display); color: var(--gold); }
+  .iv-page details[open] summary { margin-bottom: 8px; }
+  .iv-page .is-deck details summary { display: none; }
+  .iv-page .iv-answer .prose { max-width: var(--measure); }
+  .iv-page .kp-title { font-family: var(--font-display); margin: 12px 0 4px; }
+  .iv-page .kp { margin: 0; padding-left: 1.2em; }
+  .iv-page .kp li::marker { content: '✓ '; color: var(--s-healthy); }
+  .iv-page .iv-work { display: grid; gap: 10px; margin-bottom: 4px; }
+  .iv-page .iv-work .btn { justify-self: start; }
+  .iv-page .iv-mine-text { white-space: pre-wrap; border-left: 4px solid var(--ink-faint); padding-left: 12px; color: var(--ink-soft); margin: 0; }
+  .iv-page .iv-rate { margin-top: 16px; }
+  .iv-page .iv-prev { font-size: var(--t-0); }
+  .iv-page .iv-next { margin-top: 16px; }
+
+  .iv-page .iv-done h2 { margin-top: 0; }
+  .iv-page .iv-done-quip { font-size: var(--t-2); }
+  .iv-page .iv-tally { list-style: none; display: flex; flex-wrap: wrap; gap: 10px 28px; padding: 0; margin: 16px 0 20px; font-family: var(--font-display); }
+  .iv-page .iv-tally strong { font-size: var(--t-4); color: var(--gold); margin-right: 6px; }
+  .iv-page .iv-done-actions { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+</style>
