@@ -145,6 +145,7 @@ for (const [name, viewport] of Object.entries(viewports)) {
   check(await page.locator('.level.is-cleared').count() === 1, `[${name}] cleared incident gets a star on the world map`);
   check(await page.locator('#continue').isVisible(), `[${name}] home shows continue / up next`);
   check(/^\d+$/.test((await page.locator('.days-sign .days-num').textContent()) ?? ''), `[${name}] home shows the days-since sign`);
+  check((await page.locator('#signup form[action="/api/subscribe"] input[type="email"]').count()) === 1, `[${name}] home has the email signup box`);
   for (const k of ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a']) await page.keyboard.press(k);
   check(await page.locator('.chaos-overlay').isVisible(), `[${name}] Konami code unleashes the chaos monkey`);
   await page.goto(`${base}/profile/`);

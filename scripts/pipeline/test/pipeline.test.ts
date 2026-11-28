@@ -23,6 +23,7 @@ import { emptyState, saveState, loadState } from '../lib/state.ts';
 import type { GeneratedIncident } from '../lib/gen-schema.ts';
 import { linkedinPost, xPost, xLength, incidentUrl, type SocialInput } from '../../../src/lib/social.ts';
 import { readdirSync } from 'node:fs';
+import { subscribe, normalizeEmail, safePath, type SignupDb } from '../../../src/lib/signup.ts';
 
 const feed = (id: string) => FEEDS.find((f) => f.id === id)!;
 const item = (over: Partial<FeedItem>): FeedItem => ({
@@ -297,5 +298,41 @@ describe('social drafts', () => {
       assert.ok(xLength(x) <= 280, `${d.id}: X post is ${xLength(x)} characters`);
       assert.ok(x.includes(incidentUrl(d.id)) && linkedinPost(d).includes(incidentUrl(d.id)), `${d.id}: link missing`);
     }
+  });
+});
+
+describe('email signup', () => {
+  // A fake D1: remembers emails, reports changes like D1's INSERT OR IGNORE.
+  function fakeDb(fail = false) {
+    const rows = new Map<string, unknown[]>();
+    const db: SignupDb = {
+      prepare: () => ({
+        bind: (...v: unknown[]) => ({
+          run: async () => {
+            if (fail) throw new Error('db down');
+            if (rows.has(v[0] as string)) return { meta: { changes: 0 } };
+            rows.set(v[0] as string, v);
+            return { meta: { changes: 1 } };
+          },
+        }),
+      }),
+    };
+    return { db, rows };
+  }
+  test('adds, de-duplicates case-insensitively, and records the page', async () => {
+    const { db, rows } = fakeDb();
+    assert.equal((await subscribe(db, { email: ' Dev@Example.com ', source: '/incidents/x/' })).status, 'added');
+    assert.equal((await subscribe(db, { email: 'dev@example.com' })).status, 'already');
+    assert.deepEqual(rows.get('dev@example.com')?.[2], '/incidents/x/');
+  });
+  test('rejects bad input, swallows bots, survives a database error', async () => {
+    const { db, rows } = fakeDb();
+    assert.equal((await subscribe(db, { email: 'not-an-email' })).status, 'invalid');
+    assert.equal((await subscribe(db, { email: 'bot@example.com', website: 'http://spam' })).ok, true);
+    assert.equal(rows.size, 0, 'honeypot submissions are not stored');
+    assert.equal((await subscribe(fakeDb(true).db, { email: 'a@example.com' })).status, 'error');
+    assert.equal(normalizeEmail('a@b'), null);
+    assert.equal(safePath('https://evil.example/'), '/');
+    assert.equal(safePath('/explore/'), '/explore/');
   });
 });

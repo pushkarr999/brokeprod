@@ -3,6 +3,7 @@ import '../styles/global.css';
 import '../styles/game.css';
 import LogoMark from '../components/LogoMark.astro';
 import Hud from '../components/Hud.astro';
+import SignupBox from '../components/SignupBox.astro';
 
 interface Props {
   title: string;
@@ -74,6 +75,7 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
     </header>
     <main id="main" class="wrap">
       <slot />
+      {path !== '/' && !noindex && <SignupBox variant="compact" />}
     </main>
     <footer class="site-footer">
       <div class="wrap">

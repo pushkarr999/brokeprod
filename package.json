@@ -16,7 +16,9 @@
     "pipeline:links": "node scripts/pipeline/links-check.ts",
     "pipeline:candidates": "node scripts/pipeline/candidates.ts",
     "pipeline:summary": "node scripts/pipeline/summarize.ts",
-    "pipeline:backfill-status": "node scripts/pipeline/backfill.ts status"
+    "pipeline:backfill-status": "node scripts/pipeline/backfill.ts status",
+    "signups:count": "wrangler d1 execute brokeprod-signups --remote --command \"SELECT COUNT(*) AS signups FROM signups\"",
+    "signups:export": "wrangler d1 execute brokeprod-signups --remote --json --command \"SELECT email, created_at, source FROM signups ORDER BY created_at\""
   },
   "dependencies": {
     "astro": "^7.4.13",
