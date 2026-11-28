@@ -134,6 +134,7 @@ p { margin: 0 0 1em; }
   display: inline-flex; align-items: center; gap: 10px;
 }
 .logo-mark { width: 28px; height: 28px; flex: none; }
+.header-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .nav { display: flex; gap: 4px; flex-wrap: wrap; font-family: var(--font-display); font-size: var(--t-1); }
 .nav a {
   color: var(--ink-soft);
@@ -240,3 +241,27 @@ p { margin: 0 0 1em; }
 .section { margin-top: 56px; }
 .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
 .section-head h2 { margin: 0; }
+
+/* ---------- Toasts (XP, level up, badges) ---------- */
+.toasts {
+  position: fixed; right: 16px; bottom: 16px; z-index: 50;
+  display: flex; flex-direction: column; gap: 10px; align-items: flex-end;
+  pointer-events: none; max-width: calc(100vw - 32px);
+}
+.toast {
+  display: grid; gap: 2px;
+  background: linear-gradient(180deg, var(--win-top), var(--win-bottom));
+  border: 3px solid var(--frame); border-radius: 6px;
+  box-shadow: 0 0 0 3px var(--win-edge), 4px 4px 0 3px rgba(4,5,24,.55);
+  padding: 8px 14px; min-width: 180px; max-width: 320px;
+  animation: toast-in .25s steps(4);
+}
+.toast strong { font-family: var(--font-display); font-size: var(--t-1); }
+.toast span { font-size: var(--t-0); color: var(--ink-soft); }
+.toast-xp strong { color: var(--gold); }
+.toast-level { border-color: var(--gold); }
+.toast-level strong { color: var(--gold); }
+.toast-badge strong { color: var(--c-supply); }
+.toast.out { opacity: 0; transition: opacity .3s; }
+@keyframes toast-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }

@@ -1,0 +1,41 @@
+---
+// Header HUD: level + XP bar. Filled in client-side from saved progress.
+---
+<a class="hud" href="/profile/" hidden aria-label="Your progress">
+  <span class="hud-level"></span>
+  <span class="hud-bar" aria-hidden="true"><span class="hud-fill"></span></span>
+  <span class="hud-xp"></span>
+</a>
+
+<script>
+  import { load } from '../scripts/progress.ts';
+  import { levelFor } from '../lib/game.ts';
+  const hud = document.querySelector<HTMLAnchorElement>('.hud')!;
+  function render() {
+    const p = load();
+    const lv = levelFor(p.xp);
+    hud.querySelector('.hud-level')!.textContent = `Lv ${lv.number} ${lv.name}`;
+    hud.querySelector('.hud-xp')!.textContent = `${p.xp} XP`;
+    (hud.querySelector('.hud-fill') as HTMLElement).style.width = `${Math.round(lv.fraction * 100)}%`;
+    hud.setAttribute('aria-label', `Level ${lv.number}, ${lv.name}, ${p.xp} XP${lv.next ? `, ${lv.toNext} XP to ${lv.next}` : ''}. View profile.`);
+    hud.hidden = false;
+  }
+  render();
+  window.addEventListener('fl:progress', render);
+  window.addEventListener('storage', render);
+</script>
+
+<style>
+  .hud {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--font-display); font-size: var(--t-0); color: var(--ink);
+    text-decoration: none; padding: 4px 10px; border: 2px solid rgba(255,255,255,.3); border-radius: 4px;
+    background: rgba(0,0,0,.25);
+  }
+  .hud:hover { border-color: var(--gold); color: var(--ink); }
+  .hud-bar { width: 72px; height: 8px; background: rgba(255,255,255,.15); display: block; }
+  .hud-fill { display: block; height: 100%; background: var(--gold); width: 0; transition: width .4s; }
+  @media (prefers-reduced-motion: reduce) { .hud-fill { transition: none; } }
+  .hud-xp { color: var(--ink-soft); }
+  @media (max-width: 520px) { .hud-xp { display: none; } .hud-bar { width: 48px; } }
+</style>

@@ -1,0 +1,133 @@
+/* Game UI shared across pages: state colours, quiz, interview rating, reading XP, replay player.
+   Global (not Astro-scoped) because parts of it are created by client scripts. */
+
+.state { font-family: var(--font-display); font-size: var(--t-0); padding: 0 6px; border-radius: 3px; color: #10123a; background: var(--st); }
+.s-healthy { --st: var(--s-healthy); } .s-degraded { --st: var(--s-degraded); } .s-failing { --st: var(--s-failing); }
+.s-down { --st: var(--s-down); } .s-compromised { --st: var(--s-compromised); } .s-recovering { --st: var(--s-recovering); }
+
+/* ---------- Choice buttons (quiz + predict) ---------- */
+.options { list-style: none; padding: 0; margin: 0 0 10px; }
+.options li { margin-bottom: 6px; }
+.opt {
+  display: block; width: 100%; text-align: left;
+  font: inherit; color: var(--ink);
+  background: rgba(0, 0, 0, 0.22); border: 2px solid transparent; border-radius: 4px;
+  padding: 8px 12px 8px 30px; position: relative; cursor: pointer;
+}
+.opt::before { content: '▷'; position: absolute; left: 10px; color: var(--ink-faint); }
+.opt:not(:disabled):hover { border-color: var(--gold); background: rgba(0, 0, 0, 0.35); }
+.opt:not(:disabled):hover::before { content: '▶'; color: var(--gold); }
+.opt:disabled { cursor: default; }
+html:not(.js) .opt:disabled, .quiz > li:not(.is-interactive) .opt { color: var(--ink); cursor: default; }
+.opt.is-correct { border-color: var(--s-healthy); background: color-mix(in srgb, var(--s-healthy) 18%, transparent); }
+.opt.is-correct::before { content: '✓'; color: var(--s-healthy); }
+.opt.is-wrong { border-color: var(--s-down); background: color-mix(in srgb, var(--s-down) 16%, transparent); }
+.opt.is-wrong::before { content: '✗'; color: var(--s-down); }
+.quiz .feedback { padding: 10px 12px; border-left: 4px solid var(--s-healthy); background: rgba(0,0,0,.2); border-radius: 0 4px 4px 0; }
+.quiz .answered-wrong .feedback { border-left-color: var(--s-down); }
+.quiz .feedback p { margin: 0; }
+.quiz .verdict { font-family: var(--font-display); }
+.answered-right .verdict { color: var(--s-healthy); }
+.answered-wrong .verdict { color: var(--s-down); }
+.js .no-js-answer { display: none; }
+html:not(.js) .quiz li:has(details[open]) .is-answer .opt { border-color: var(--s-healthy); }
+
+/* ---------- Interview self-rating ---------- */
+.rate { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.rate-q { font-family: var(--font-display); color: var(--ink-soft); margin-right: 4px; }
+.rate button {
+  font: inherit; font-family: var(--font-display); font-size: var(--t-0);
+  color: var(--ink); background: rgba(0,0,0,.25); border: 2px solid rgba(255,255,255,.3);
+  border-radius: 4px; padding: 4px 12px; cursor: pointer;
+}
+.rate button:not(:disabled):hover { border-color: var(--gold); }
+.rate button[aria-pressed='true'] { border-color: var(--gold); color: var(--gold); }
+.rate button:disabled:not([aria-pressed='true']) { opacity: .5; cursor: default; }
+
+/* ---------- Reading XP marker ---------- */
+.read-end { margin: 1.4em 0 0; font-family: var(--font-display); font-size: var(--t-0); color: var(--ink-faint); }
+html:not(.js) .read-end { display: none; }
+.read-end .read-done { display: none; color: var(--s-healthy); }
+.read-end.is-read .read-todo { display: none; }
+.read-end.is-read .read-done { display: inline; }
+.read-end.is-read .read-done::before { content: '★ '; color: var(--gold); }
+.depth-menu button.is-read .tab-time::after { content: ' ★'; color: var(--gold); }
+
+/* ---------- Replay player ---------- */
+.has-player ol.replay, .has-player .replay-quick-note { display: none; }
+.player { outline: none; display: grid; gap: 14px; }
+.player:focus-visible { outline: 3px solid var(--gold); outline-offset: 6px; }
+.stage {
+  background: rgba(4, 6, 30, 0.45);
+  border: 2px solid rgba(255, 255, 255, 0.18); border-radius: 6px;
+  padding: 8px; touch-action: pan-y;
+}
+.diagram { width: 100%; height: auto; display: block; max-height: 460px; }
+.node .node-box { fill: #1b2070; stroke: rgba(255,255,255,.35); stroke-width: 2; }
+.node .node-icon rect { fill: var(--ink-soft); }
+.node .node-label { fill: var(--ink); font-family: var(--font-display); font-size: 13px; font-weight: 600; }
+.diagram.narrow .node .node-label { font-size: 14px; }
+.node.unseen { opacity: 0.35; }
+.node[class*='s-'] .node-box { stroke: var(--st); fill: color-mix(in srgb, var(--st) 22%, #1b2070); }
+.node[class*='s-'] .node-icon rect { fill: var(--st); }
+.node.target .node-box { stroke-dasharray: 6 4; stroke: var(--gold); }
+.node.target { opacity: 1; }
+.node.current .node-box { stroke-width: 4; stroke: #fff; }
+.node.current { animation: node-pulse 1.2s steps(2) infinite; }
+@keyframes node-pulse { 50% { opacity: 0.8; } }
+.edge { stroke: var(--st, var(--gold)); color: var(--st, var(--gold)); stroke-width: 3; stroke-dasharray: 8 6; animation: edge-flow .8s linear infinite; }
+@keyframes edge-flow { to { stroke-dashoffset: -14; } }
+@media (prefers-reduced-motion: reduce) { .node.current, .edge { animation: none; } }
+.predicting .edge { display: none; }
+.predicting .node.target .node-box { stroke-dasharray: none; stroke: rgba(255,255,255,.35); }
+.predicting .node.target.unseen { opacity: 0.35; }
+
+.dialog {
+  background: rgba(0, 0, 0, 0.3); border: 2px solid var(--frame); border-radius: 6px;
+  padding: 12px 16px; min-height: 108px;
+}
+.d-meta { display: flex; justify-content: space-between; gap: 8px; font-family: var(--font-display); font-size: var(--t-0); color: var(--ink-faint); }
+.d-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
+.d-comp { font-family: var(--font-display); font-size: var(--t-2); font-weight: 600; }
+.d-caption { margin: 0; max-width: var(--measure); }
+
+.predict { border: 2px dashed var(--gold); border-radius: 6px; padding: 12px 16px; background: rgba(0,0,0,.25); }
+.p-title { font-family: var(--font-display); font-size: var(--t-2); color: var(--gold); margin: 0 0 8px; }
+.p-opts { display: grid; gap: 6px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+.p-feedback { margin: 10px 0 0; min-height: 1.2em; }
+.p-continue { margin-top: 10px; }
+
+.pips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.pip {
+  width: 22px; height: 22px; padding: 0; cursor: pointer;
+  border: 2px solid rgba(255,255,255,.4); border-radius: 3px; background: rgba(0,0,0,.3);
+}
+.pip[class*='s-'] { background: var(--st); }
+.pip.current { border-color: #fff; box-shadow: 0 0 0 2px var(--gold); transform: translateY(-2px); }
+.pip:hover { border-color: var(--gold); }
+
+.controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ctl {
+  font: inherit; font-family: var(--font-display); font-size: var(--t-1); line-height: 1;
+  min-width: 44px; height: 40px; padding: 0 10px; cursor: pointer;
+  color: var(--ink); background: rgba(0,0,0,.3); border: 2px solid rgba(255,255,255,.4); border-radius: 4px;
+}
+.ctl:not(:disabled):hover { border-color: var(--gold); color: var(--gold); }
+.ctl:disabled { opacity: .4; cursor: default; }
+.ctl-play { background: var(--gold); color: #10123a; border-color: #fff; min-width: 56px; }
+.ctl-play:not(:disabled):hover { color: #10123a; background: #fff1b8; }
+.speed {
+  font: inherit; font-size: 16px; color: var(--ink); height: 40px;
+  background: rgba(0,0,0,.3); border: 2px solid rgba(255,255,255,.4); border-radius: 4px; padding: 0 8px;
+}
+.predict-toggle { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-display); cursor: pointer; margin-left: auto; }
+.predict-toggle input { width: 18px; height: 18px; accent-color: var(--gold); }
+@media (max-width: 520px) { .predict-toggle { margin-left: 0; } }
+.replay-done .window-title::after { content: ' ★'; color: var(--gold); }
+
+/* ---------- World map progress ---------- */
+.level.is-cleared::after {
+  content: '★'; position: absolute; top: -9px; right: -9px; font-size: 13px; line-height: 1;
+  color: var(--gold); text-shadow: 0 0 0 #000, 1px 1px 0 #000;
+}
+.level.is-started { outline: 2px dashed var(--gold); outline-offset: 2px; }

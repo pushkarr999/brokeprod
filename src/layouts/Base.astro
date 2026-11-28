@@ -1,6 +1,8 @@
 ---
 import '../styles/global.css';
+import '../styles/game.css';
 import LogoMark from '../components/LogoMark.astro';
+import Hud from '../components/Hud.astro';
 
 interface Props {
   title: string;
@@ -15,6 +17,7 @@ const path = Astro.url.pathname;
 const nav = [
   { href: '/', label: 'Home' },
   { href: '/explore/', label: 'Explore' },
+  { href: '/profile/', label: 'Profile' },
 ];
 const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
 ---
@@ -46,9 +49,12 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
     <header class="site-header">
       <div class="wrap">
         <a class="logo" href="/"><LogoMark />Fault Line</a>
-        <nav class="nav" aria-label="Main">
-          {nav.map((n) => <a href={n.href} aria-current={isCurrent(n.href) ? 'page' : undefined}>{n.label}</a>)}
-        </nav>
+        <div class="header-right">
+          <nav class="nav" aria-label="Main">
+            {nav.map((n) => <a href={n.href} aria-current={isCurrent(n.href) ? 'page' : undefined}>{n.label}</a>)}
+          </nav>
+          <Hud />
+        </div>
       </div>
     </header>
     <main id="main" class="wrap">

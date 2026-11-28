@@ -25,6 +25,35 @@ const linkOrder = { postmortem: 0, report: 1, advisory: 2, article: 3, video: 4 
 const links = [...d.sources, ...d.go_deeper].sort((a, b) => linkOrder[a.type] - linkOrder[b.type]);
 const linkLabel = { postmortem: 'Official postmortem', report: 'Official report', advisory: 'Advisory', article: 'Article', video: 'Video' } as const;
 
+// Reading XP needs the panel open for a minimum time scaled to its length (~4x skim speed).
+const minSeconds = (text: string) => Math.min(60, Math.max(6, Math.round(text.split(/\s+/).length / 15)));
+
+// Predict mode options, computed at build time from the incident's own components so they stay factual.
+const BREAKING = new Set(['degraded', 'failing', 'down', 'compromised']);
+const hash = (str: string) => [...str].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7) >>> 0;
+const componentPool = [...new Set(d.replay_steps.flatMap((st) => [st.component, ...st.connections]))];
+const predictions: Record<string, string[]> = {};
+d.replay_steps.forEach((st, idx) => {
+  if (idx === 0 || !BREAKING.has(st.state)) return;
+  const others = componentPool.filter((c) => c !== st.component);
+  if (others.length < 2) return;
+  const h = hash(`${entry.id}:${st.order}`);
+  const a = others[h % others.length];
+  const rest = others.filter((c) => c !== a);
+  const b = rest[(h >>> 8) % rest.length];
+  const opts = [st.component, a, b];
+  const rot = (h >>> 16) % 3; // deterministic shuffle
+  predictions[st.order] = [...opts.slice(rot), ...opts.slice(0, rot)];
+});
+const replayData = {
+  id: entry.id,
+  steps: d.replay_steps.map((st) => ({
+    order: st.order, time: st.time, component: st.component, kind: st.component_kind, state: st.state,
+    caption: st.caption, connections: st.connections, quick: st.quick,
+  })),
+  predictions,
+};
+
 const sections = [
   ['story', 'The story'],
   ['replay', 'Failure replay'],
@@ -36,7 +65,7 @@ const sections = [
 ];
 ---
 <Base title={d.title} description={d.tagline} type="article">
-  <article class={`incident t-${d.type}`} data-pagefind-body>
+  <article class={`incident t-${d.type}`} data-pagefind-body data-id={entry.id} data-severity={d.severity}>
     <header class="window incident-head">
       <div class="head-row">
         <TypeBadge type={d.type} />
@@ -77,9 +106,10 @@ const sections = [
             ))}
           </div>
           {depths.map((dp) => (
-            <div class="depth-panel prose" id={`panel-${dp.id}`} role="tabpanel" aria-labelledby={`tab-${dp.id}`} data-depth={dp.id}>
+            <div class="depth-panel prose" id={`panel-${dp.id}`} role="tabpanel" aria-labelledby={`tab-${dp.id}`} data-depth={dp.id} data-min-seconds={minSeconds(dp.body)}>
               <h3 class="depth-fallback-title">{dp.label} <span class="muted">({dp.time})</span></h3>
               <Fragment set:html={md(dp.body)} />
+              <p class="read-end" data-pagefind-ignore><span class="read-todo">Keep reading to the end to earn XP.</span><span class="read-done">Read. XP earned.</span></p>
             </div>
           ))}
         </section>
@@ -90,6 +120,7 @@ const sections = [
             Step by step, what broke and what it hit next.{' '}
             <span class="replay-quick-note" hidden>Showing the key steps. Switch to Engineer or Deep dive for every step.</span>
           </p>
+          <script type="application/json" id="replay-data" set:html={JSON.stringify(replayData)} />
           <ol class="replay">
             {d.replay_steps.map((s) => (
               <li class={`step s-${s.state}`} data-quick={s.quick ? 'true' : 'false'}>
@@ -126,13 +157,16 @@ const sections = [
         <section id="quiz" class="window" aria-labelledby="quiz-h" data-pagefind-ignore>
           <h2 id="quiz-h" class="window-title">Quiz</h2>
           <ol class="quiz">
-            {d.quiz.map((q) => (
-              <li>
-                <p class="q">{q.question}</p>
-                <ul class="options">
-                  {q.options.map((o, i) => <li class={i === q.answer ? 'is-answer' : ''}>{o}</li>)}
+            {d.quiz.map((q, qi) => (
+              <li data-q={qi} data-answer={q.answer}>
+                <p class="q" id={`q-${qi}`}>{q.question}</p>
+                <ul class="options" aria-labelledby={`q-${qi}`}>
+                  {q.options.map((o, i) => <li class={i === q.answer ? 'is-answer' : ''}><button type="button" class="opt" disabled>{o}</button></li>)}
                 </ul>
-                <details>
+                <div class="feedback" tabindex="-1" hidden>
+                  <p><strong class="verdict"></strong> The answer is <strong>{q.options[q.answer]}</strong>. {q.explanation}</p>
+                </div>
+                <details class="no-js-answer">
                   <summary>Check answer</summary>
                   <p><strong>{q.options[q.answer]}</strong>. {q.explanation}</p>
                 </details>
@@ -145,8 +179,8 @@ const sections = [
           <h2 id="interview-h" class="window-title">Interview prep</h2>
           <p class="muted">Try answering out loud before you open the model answer.</p>
           <ol class="interview">
-            {d.interview_questions.map((q) => (
-              <li>
+            {d.interview_questions.map((q, qi) => (
+              <li data-q={qi}>
                 <span class="qtype">{q.type}</span>
                 <p class="q">{q.question}</p>
                 <details>
@@ -155,6 +189,12 @@ const sections = [
                   <p class="kp-title">A strong answer hits:</p>
                   <ul class="kp">{q.key_points.map((k) => <li>{k}</li>)}</ul>
                 </details>
+                <div class="rate" hidden>
+                  <span class="rate-q">How did your answer compare?</span>
+                  <button type="button" data-rating="got">Got it</button>
+                  <button type="button" data-rating="partly">Partly</button>
+                  <button type="button" data-rating="missed">Missed it</button>
+                </div>
               </li>
             ))}
           </ol>
@@ -229,11 +269,8 @@ const sections = [
   .step-time { font-family: var(--font-display); font-size: var(--t-0); color: var(--ink-faint); padding-top: 3px; }
   .step-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
   .step-component { font-family: var(--font-display); font-size: var(--t-1); }
-  .state { font-family: var(--font-display); font-size: var(--t-0); padding: 0 6px; border-radius: 3px; color: #10123a; background: var(--st); }
   .step p { margin: 0; }
   .step-arrows { font-size: var(--t-0); color: var(--ink-faint); margin-top: 4px !important; }
-  .s-healthy { --st: var(--s-healthy); } .s-degraded { --st: var(--s-degraded); } .s-failing { --st: var(--s-failing); }
-  .s-down { --st: var(--s-down); } .s-compromised { --st: var(--s-compromised); } .s-recovering { --st: var(--s-recovering); }
   @media (max-width: 520px) { .step { grid-template-columns: 1fr; gap: 4px; } }
 
   .impact { margin: 0; display: grid; gap: 14px; }
@@ -248,12 +285,8 @@ const sections = [
   .quiz > li, .interview > li { margin-bottom: 26px; }
   .quiz > li::marker, .interview > li::marker { font-family: var(--font-display); color: var(--gold); }
   .q { font-weight: 700; margin-bottom: 8px; }
-  .options { list-style: none; padding: 0; margin: 0 0 10px; }
-  .options li { padding: 6px 10px; margin-bottom: 6px; background: rgba(0,0,0,.22); border-radius: 4px; }
-  .options li::before { content: '▷ '; color: var(--ink-faint); }
   details summary { cursor: pointer; font-family: var(--font-display); color: var(--gold); }
   details[open] summary { margin-bottom: 8px; }
-  .quiz li:has(details[open]) .options .is-answer { outline: 2px solid var(--s-healthy); }
   .qtype { font-family: var(--font-display); font-size: var(--t-0); color: var(--ink-faint); }
   .kp-title { font-family: var(--font-display); margin: 12px 0 4px; }
   .kp { margin: 0; padding-left: 1.2em; }
@@ -269,42 +302,6 @@ const sections = [
 </style>
 
 <script>
-  const menu = document.querySelector<HTMLElement>('.depth-menu');
-  const tabs = [...document.querySelectorAll<HTMLButtonElement>('.depth-menu [role="tab"]')];
-  const panels = [...document.querySelectorAll<HTMLElement>('.depth-panel')];
-  const steps = [...document.querySelectorAll<HTMLElement>('.replay .step')];
-  const quickNote = document.querySelector<HTMLElement>('.replay-quick-note');
-  const KEY = 'faultline:depth';
-
-  function select(depth: string, focus = false) {
-    tabs.forEach((t) => {
-      const on = t.dataset.depth === depth;
-      t.setAttribute('aria-selected', String(on));
-      t.tabIndex = on ? 0 : -1;
-      if (on && focus) t.focus();
-    });
-    panels.forEach((p) => (p.hidden = p.dataset.depth !== depth));
-    // Quick depth shows only the key replay steps.
-    steps.forEach((s) => (s.hidden = depth === 'quick' && s.dataset.quick !== 'true'));
-    if (quickNote) quickNote.hidden = depth !== 'quick';
-    try { localStorage.setItem(KEY, depth); } catch {}
-  }
-
-  if (menu && tabs.length) {
-    menu.hidden = false;
-    let start = 'quick';
-    try { start = localStorage.getItem(KEY) || 'quick'; } catch {}
-    if (!tabs.some((t) => t.dataset.depth === start)) start = 'quick';
-    select(start);
-    tabs.forEach((t, i) => {
-      t.addEventListener('click', () => select(t.dataset.depth!));
-      t.addEventListener('keydown', (e) => {
-        const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-        if (!dir) return;
-        e.preventDefault();
-        const next = tabs[(i + dir + tabs.length) % tabs.length];
-        select(next.dataset.depth!, true);
-      });
-    });
-  }
+  import '../../scripts/incident.ts';
+  import '../../scripts/replay.ts';
 </script>
