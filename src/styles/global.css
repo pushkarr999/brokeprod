@@ -244,7 +244,7 @@ p { margin: 0 0 1em; }
 
 /* ---------- Toasts (XP, level up, badges) ---------- */
 .toasts {
-  position: fixed; right: 16px; bottom: 16px; z-index: 50;
+  position: fixed; right: 16px; bottom: 16px; z-index: 110;
   display: flex; flex-direction: column; gap: 10px; align-items: flex-end;
   pointer-events: none; max-width: calc(100vw - 32px);
 }

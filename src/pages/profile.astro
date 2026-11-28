@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import { BADGES, LEVELS } from '../lib/game.ts';
 import { TYPE_META, INCIDENT_TYPES } from '../lib/taxonomy.ts';
 
-const familyLabel = { root: 'Root cause', era: 'Era', world: 'World', skill: 'Skill' } as const;
+const familyLabel = { root: 'Root cause', era: 'Era', world: 'World', skill: 'Skill', secret: 'Hidden' } as const;
 const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 ---
 <Base title="Your profile" description="Your level, XP, badges and progress through every incident world. Saved in this browser.">
@@ -51,10 +51,10 @@ const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').s
     <ul class="badges">
       {BADGES.map((b) => (
         <li class={`window award fam-${b.family}`} data-id={b.id}>
-          <span class="medal" aria-hidden="true">{initials(b.name)}</span>
+          <span class="medal" aria-hidden="true">{b.hidden ? '?' : initials(b.name)}</span>
           <div class="badge-body">
-            <p class="badge-name">{b.name}</p>
-            <p class="badge-how">{b.how}</p>
+            <p class="badge-name" data-name={b.name}>{b.hidden ? '???' : b.name}</p>
+            <p class="badge-how" data-how={b.how}>{b.hidden ? 'A hidden badge. Some people find it by accident.' : b.how}</p>
             <p class="badge-prog"><span class="badge-fam">{familyLabel[b.family]}</span><span class="badge-num"></span></p>
           </div>
         </li>
@@ -65,7 +65,7 @@ const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').s
   <section class="section" aria-labelledby="inprog-h">
     <div class="section-head"><h2 id="inprog-h">In progress</h2></div>
     <ul class="inprog" id="inprog"></ul>
-    <p class="muted" id="inprog-empty">Nothing in progress. Pick a level on the <a href="/">world map</a>.</p>
+    <p class="muted" id="inprog-empty">Nothing in progress. Enjoy the calm before the page. Pick a level on the <a href="/">world map</a>.</p>
   </section>
 
   <section class="section danger">
@@ -116,8 +116,13 @@ const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').s
       const got = goal > 0 && have >= goal;
       if (got) earned++;
       li.classList.toggle('earned', got);
-      li.querySelector('.badge-num')!.textContent = got ? 'Earned' : `${Math.min(have, goal)} / ${goal}`;
-      li.setAttribute('aria-label', `${b.name}: ${got ? 'earned' : `locked, ${Math.min(have, goal)} of ${goal}`}. ${b.how}`);
+      if (b.hidden && got) {
+        li.querySelector('.medal')!.textContent = b.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+        li.querySelector('.badge-name')!.textContent = b.name;
+        li.querySelector('.badge-how')!.textContent = b.how;
+      }
+      li.querySelector('.badge-num')!.textContent = got ? 'Earned' : b.hidden ? 'Locked' : `${Math.min(have, goal)} / ${goal}`;
+      li.setAttribute('aria-label', b.hidden && !got ? 'Hidden badge, locked.' : `${b.name}: ${got ? 'earned' : `locked, ${Math.min(have, goal)} of ${goal}`}. ${b.how}`);
     });
     $('#badge-count').textContent = `${earned} of ${BADGES.length} earned`;
 
@@ -192,6 +197,7 @@ const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').s
   .fam-era { --medal: var(--c-outage); }
   .fam-world { --medal: var(--c-supply); }
   .fam-skill { --medal: var(--gold); }
+  .fam-secret { --medal: var(--s-compromised); }
   .badge-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .badge-body p { margin: 0; }
   .badge-name { font-family: var(--font-display); font-weight: 600; font-size: var(--t-1); }

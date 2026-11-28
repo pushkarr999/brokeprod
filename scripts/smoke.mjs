@@ -144,9 +144,13 @@ for (const [name, viewport] of Object.entries(viewports)) {
   await page.waitForTimeout(400);
   check(await page.locator('.level.is-cleared').count() === 1, `[${name}] cleared incident gets a star on the world map`);
   check(await page.locator('#continue').isVisible(), `[${name}] home shows continue / up next`);
+  check(/^\d+$/.test((await page.locator('.days-sign .days-num').textContent()) ?? ''), `[${name}] home shows the days-since sign`);
+  for (const k of ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a']) await page.keyboard.press(k);
+  check(await page.locator('.chaos-overlay').isVisible(), `[${name}] Konami code unleashes the chaos monkey`);
   await page.goto(`${base}/profile/`);
   await page.waitForTimeout(400);
   check(await page.locator('.award.earned').count() >= 1, `[${name}] profile shows an earned badge`);
+  check(await page.locator('.award.earned', { hasText: 'Chaos Monkey' }).count() === 1, `[${name}] hidden Chaos Monkey badge is revealed once earned`);
   await noHScroll('profile');
   page.once('dialog', (d) => d.accept());
   await page.locator('#reset').click();

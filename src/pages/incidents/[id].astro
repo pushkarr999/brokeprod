@@ -74,7 +74,7 @@ const sections = [
       <h1 data-pagefind-meta="title">{d.title}</h1>
       <p class="tagline">{d.tagline}</p>
       <dl class="facts">
-        <div><dt>Severity</dt><dd><Severity value={d.severity} type={d.type} /></dd></div>
+        <div><dt>Severity</dt><dd><Severity value={d.severity} type={d.type} showLabel /></dd></div>
         <div><dt>Difficulty</dt><dd data-pagefind-filter="difficulty">{d.difficulty}</dd></div>
         <div><dt>Companies</dt><dd>{d.companies.join(', ')}</dd></div>
         <div><dt>Tech</dt><dd>{d.technologies.join(', ')}</dd></div>

@@ -1,7 +1,12 @@
 ---
-interface Props { value: number; type?: string }
-const { value, type } = Astro.props;
+import { SEVERITY_LABELS } from '../lib/quips.ts';
+interface Props { value: number; type?: string; showLabel?: boolean }
+const { value, type, showLabel = false } = Astro.props;
+const label = SEVERITY_LABELS[value] ?? '';
 ---
-<span class={`meter ${type ? `t-${type}` : ''}`} role="img" aria-label={`Severity ${value} of 5`}>
-  {[1, 2, 3, 4, 5].map((n) => <i class={n <= value ? 'on' : ''} />)}
+<span class="sev">
+  <span class={`meter ${type ? `t-${type}` : ''}`} role="img" aria-label={`Severity ${value} of 5: ${label}`} title={label}>
+    {[1, 2, 3, 4, 5].map((n) => <i class={n <= value ? 'on' : ''} />)}
+  </span>
+  {showLabel && <span class="sev-label">{label}</span>}
 </span>

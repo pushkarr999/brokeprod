@@ -1,7 +1,8 @@
 // Browser-side progress store: localStorage first (spec section 7), with an in-memory
 // fallback so the game still works for the session when storage is blocked.
+import { pick, XP_QUIPS, LEVEL_UP_QUIPS } from '../lib/quips.ts';
 import {
-  emptyProgress, emptyIncident, levelFor, readXp, XP, earnedBadges,
+  emptyProgress, emptyIncident, levelFor, readXp, XP, earnedBadges, isCleared,
   type Progress, type IncidentProgress, type Depth, type Rating, type IndexEntry,
 } from '../lib/game.ts';
 
@@ -50,14 +51,36 @@ function update(id: string, change: (ip: IncidentProgress) => number, label: str
   if (gained < 0) return 0; // no-op signalled by change()
   const before = levelFor(p.xp);
   const next: Progress = { ...p, xp: p.xp + gained, incidents: { ...p.incidents, [id]: ip } };
+  // time-of-day secrets (any studying counts for Night Shift)
+  const hour = new Date().getHours();
+  if (hour < 5) next.secrets = [...new Set([...(next.secrets ?? []), 'night-shift'])];
   save(next);
   if (gained > 0) {
-    toast(`+${gained} XP`, label, 'xp');
+    toast(`+${gained} XP`, `${label}. ${pick(XP_QUIPS)}`, 'xp');
     const after = levelFor(next.xp);
-    if (after.index > before.index) toast(`Level up: ${after.name}`, `You reached level ${after.number}.`, 'level');
+    if (after.index > before.index) toast(`Level up: ${after.name}`, LEVEL_UP_QUIPS[after.name] ?? `You reached level ${after.number}.`, 'level');
   }
-  void announceBadges();
+  void checkFriday(id).then(announceBadges);
   return gained;
+}
+
+/** Friday Deployer: clear an incident on a Friday. */
+async function checkFriday(id: string) {
+  if (new Date().getDay() !== 5) return;
+  const entry = (await getIndex()).find((e) => e.id === id);
+  const p = load();
+  if (entry && isCleared(p.incidents[id], entry) && !p.secrets?.includes('friday-deployer')) {
+    save({ ...p, secrets: [...(p.secrets ?? []), 'friday-deployer'] });
+  }
+}
+
+/** Unlock a hidden achievement (e.g. from the Konami code). */
+export function unlockSecret(id: string) {
+  const p = load();
+  if (p.secrets?.includes(id)) return false;
+  save({ ...p, secrets: [...(p.secrets ?? []), id] });
+  void announceBadges();
+  return true;
 }
 
 async function announceBadges() {

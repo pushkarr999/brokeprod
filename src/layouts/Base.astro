@@ -62,11 +62,43 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
     </main>
     <footer class="site-footer">
       <div class="wrap">
+        <p class="footer-joke">No production systems were harmed in the making of this site. Plenty were harmed in the making of its content.</p>
         <p>
           Every incident here is written only from its cited postmortems and reporting. Game elements decorate the
           learning; the facts stay sourced. Spot an error? Each page lists its sources so you can check.
         </p>
       </div>
     </footer>
+    <script>
+      import { unlockSecret } from '../scripts/progress.ts';
+
+      // A note for the curious who open DevTools.
+      console.log(
+        '%c Broke Prod %c\nYou opened the console. Statistically, you are the one who broke prod.\nTry the Konami code on any page.',
+        'background:#ffd75e;color:#10123a;font-weight:bold;padding:2px 6px',
+        'color:inherit',
+      );
+
+      // Konami code: up up down down left right left right b a -> Chaos Monkey.
+      const CODE = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
+      let pos = 0;
+      window.addEventListener('keydown', (e) => {
+        const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+        pos = key === CODE[pos] ? pos + 1 : key === CODE[0] ? 1 : 0;
+        if (pos < CODE.length) return;
+        pos = 0;
+        const overlay = document.createElement('div');
+        overlay.className = 'chaos-overlay';
+        overlay.setAttribute('role', 'alert');
+        overlay.innerHTML = '<strong>Chaos Monkey unleashed</strong><span>Randomly terminating instances… just kidding. Everything is fine.</span>';
+        document.body.append(overlay);
+        document.documentElement.classList.add('chaos');
+        setTimeout(() => {
+          document.documentElement.classList.remove('chaos');
+          overlay.remove();
+        }, 2600);
+        unlockSecret('chaos-monkey');
+      });
+    </script>
   </body>
 </html>

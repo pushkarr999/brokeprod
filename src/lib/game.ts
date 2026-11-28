@@ -37,6 +37,8 @@ export interface Progress {
   lastVisited?: string;
   /** badges the player has already been told about */
   seenBadges: string[];
+  /** hidden achievements unlocked by doing something (e.g. the Konami code) */
+  secrets?: string[];
 }
 
 export const emptyProgress = (): Progress => ({ v: 1, xp: 0, incidents: {}, seenBadges: [] });
@@ -127,7 +129,9 @@ export interface Badge {
   id: string;
   name: string;
   how: string;
-  family: 'root' | 'era' | 'world' | 'skill';
+  family: 'root' | 'era' | 'world' | 'skill' | 'secret';
+  /** hidden badges show as ??? until earned */
+  hidden?: boolean;
   /** returns [have, goal] */
   measure: (progress: Progress, index: IndexEntry[]) => [number, number];
 }
@@ -138,6 +142,7 @@ const clearedWhere = (pred: (e: IndexEntry) => boolean, goal: number) =>
     const have = pool.filter((e) => isCleared(progress.incidents[e.id], e)).length;
     return [have, Math.min(goal, pool.length)];
   };
+const secret = (id: string) => (progress: Progress): [number, number] => [progress.secrets?.includes(id) ? 1 : 0, 1];
 const rc = (...causes: string[]) => (e: IndexEntry) => e.root_causes.some((c) => causes.includes(c));
 const allIn = (type: IndexEntry['type']) => (progress: Progress, index: IndexEntry[]): [number, number] => {
   const pool = index.filter((e) => e.type === type);
@@ -166,6 +171,9 @@ export const BADGES: Badge[] = [
   { id: 'quiz-whiz', name: 'Quiz Whiz', family: 'skill', how: 'Answer 25 quiz questions correctly.', measure: (p, i) => [stats(p, i).quizCorrect, 25] },
   { id: 'interview-ready', name: 'Interview Ready', family: 'skill', how: 'Rate 10 interview answers as "got it".', measure: (p, i) => [stats(p, i).interviewGot, 10] },
   { id: 'deep-diver', name: 'Deep Diver', family: 'skill', how: 'Finish 10 deep dives.', measure: (p, i) => [stats(p, i).deepReads, 10] },
+  { id: 'chaos-monkey', name: 'Chaos Monkey', family: 'secret', hidden: true, how: 'Entered the Konami code. Netflix would be proud.', measure: secret('chaos-monkey') },
+  { id: 'friday-deployer', name: 'Friday Deployer', family: 'secret', hidden: true, how: 'Cleared an incident on a Friday. Bold.', measure: secret('friday-deployer') },
+  { id: 'night-shift', name: 'Night Shift', family: 'secret', hidden: true, how: 'Studied an incident between midnight and 5am. Go to bed.', measure: secret('night-shift') },
 ];
 
 export function earnedBadges(progress: Progress, index: IndexEntry[]) {

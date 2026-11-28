@@ -2,6 +2,7 @@
 // Everything here is progressive enhancement: without JS the page still shows all content.
 import { incident, visit, markRead, recordQuiz, recordInterview } from './progress.ts';
 import type { Depth, Rating } from '../lib/game.ts';
+import { pick, QUIZ_RIGHT, QUIZ_WRONG } from '../lib/quips.ts';
 
 const article = document.querySelector<HTMLElement>('article.incident');
 if (article) init(article);
@@ -111,7 +112,7 @@ function initQuiz(id: string) {
         b.setAttribute('aria-pressed', String(i === choice));
       });
       li.classList.add(correct ? 'answered-right' : 'answered-wrong');
-      feedback.querySelector('.verdict')!.textContent = correct ? 'Correct!' : 'Not quite.';
+      feedback.querySelector('.verdict')!.textContent = correct ? pick(QUIZ_RIGHT) : pick(QUIZ_WRONG);
       feedback.hidden = false;
     };
 

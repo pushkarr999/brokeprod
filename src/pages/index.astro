@@ -19,6 +19,10 @@ const newest = [...all].sort((a, b) => b.data.date.localeCompare(a.data.date)).s
 // Featured classic: the oldest severe incident in the archive.
 const classic = all.find((e) => e.data.severity >= 4) ?? all[0];
 const firstYear = all[0]?.data.date.slice(0, 4);
+// "Days since someone broke prod" sign: counts from the newest incident in the archive.
+const latest = newest[0];
+const latestDate = latest ? (latest.data.date.length === 7 ? `${latest.data.date}-01` : latest.data.date) : '';
+const daysSince = latestDate ? Math.max(0, Math.floor((Date.now() - Date.parse(`${latestDate}T00:00:00Z`)) / 86400000)) : 0;
 ---
 <Base title="Broke Prod" description="Learn from real tech outages, breaches and exploits. Each incident is explained at three depths, replayed step by step, and turned into interview practice.">
   <section class="hero">
@@ -31,6 +35,15 @@ const firstYear = all[0]?.data.date.slice(0, 4);
       {classic && <a class="btn" href={`/incidents/${classic.id}/`}>Start with a classic</a>}
       <a class="hero-link" href="/explore/">Browse the timeline</a>
     </div>
+    {latest && (
+      <p class="days-sign" data-since={latestDate}>
+        <span class="days-num">{daysSince}</span>
+        <span class="days-text">
+          days since someone broke prod
+          <small>Last incident in the archive: <a href={`/incidents/${latest.id}/`}>{latest.data.title}</a></small>
+        </span>
+      </p>
+    )}
   </section>
 
   <section class="window continue" id="continue" hidden aria-live="polite">
@@ -96,6 +109,14 @@ const firstYear = all[0]?.data.date.slice(0, 4);
   import { load, getIndex } from '../scripts/progress.ts';
   import { isCleared, isStarted } from '../lib/game.ts';
 
+  // The page is static, so recount the days in the browser.
+  const sign = document.querySelector<HTMLElement>('.days-sign');
+  const num = sign?.querySelector('.days-num');
+  if (sign?.dataset.since && num) {
+    const days = Math.floor((Date.now() - Date.parse(`${sign.dataset.since}T00:00:00Z`)) / 86400000);
+    if (days >= 0) num.textContent = String(days);
+  }
+
   async function render() {
     const index = await getIndex();
     if (!index.length) return;
@@ -159,6 +180,7 @@ const firstYear = all[0]?.data.date.slice(0, 4);
   .hero h1 { font-size: clamp(2.2rem, 7vw, 4.2rem); line-height: 1.02; margin-bottom: 18px; text-shadow: 4px 4px 0 var(--win-edge); }
   .hero-sub { font-size: var(--t-2); line-height: 1.45; color: var(--ink-soft); max-width: 40ch; }
   .hero-cta { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; margin-top: 26px; }
+  .days-sign { margin-top: 28px; }
   .hero-link { font-family: var(--font-display); font-size: var(--t-1); }
 
   .worlds { display: grid; gap: 28px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); }

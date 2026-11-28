@@ -133,3 +133,38 @@ html:not(.js) .read-end { display: none; }
 .level.is-started { outline: 2px dashed var(--gold); outline-offset: 2px; }
 
 .timeline .item.is-cleared .item-title::after { content: ' ★'; color: var(--gold); }
+
+/* ---------- Humour layer ---------- */
+.sev { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sev-label { font-size: var(--t-0); color: var(--ink-soft); }
+.footer-joke { font-family: var(--font-display); color: var(--ink-soft); }
+
+.chaos-overlay {
+  position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; gap: 8px; text-align: center;
+  background: rgba(16, 18, 58, 0.82); padding: 24px;
+}
+.chaos-overlay strong { font-family: var(--font-display); font-size: clamp(1.8rem, 6vw, 3.4rem); color: var(--s-down); text-shadow: 3px 3px 0 #000; }
+.chaos-overlay span { color: var(--ink); font-size: var(--t-1); }
+@keyframes chaos-shake {
+  0%, 100% { transform: none; filter: none; }
+  20% { transform: translate(-6px, 3px) skewX(2deg); filter: hue-rotate(90deg); }
+  40% { transform: translate(5px, -4px); filter: hue-rotate(200deg) saturate(2); }
+  60% { transform: translate(-3px, 5px) skewX(-2deg); filter: invert(0.15); }
+  80% { transform: translate(4px, -2px); }
+}
+.chaos body > :not(.chaos-overlay):not(.toasts) { animation: chaos-shake 0.35s steps(3) infinite; }
+@media (prefers-reduced-motion: reduce) { .chaos body > * { animation: none !important; } }
+
+/* "Days since" safety sign on the home page */
+.days-sign {
+  display: inline-grid; grid-template-columns: auto 1fr; align-items: center; gap: 14px;
+  background: #ffd75e; color: #10123a; padding: 10px 16px 10px 10px; border: 3px solid #10123a;
+  box-shadow: 0 0 0 3px #ffd75e, 6px 6px 0 3px rgba(4,5,24,.55); max-width: 100%;
+}
+.days-num {
+  font-family: var(--font-display); font-weight: 700; font-size: var(--t-4); line-height: 1;
+  background: #10123a; color: #ffd75e; padding: 6px 12px; min-width: 2.4ch; text-align: center;
+}
+.days-text { font-family: var(--font-display); font-weight: 600; line-height: 1.25; }
+.days-text small { display: block; font-family: var(--font-text); font-weight: 400; font-size: var(--t-0); opacity: .8; }
+.days-text a { color: #10123a; }

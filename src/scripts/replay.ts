@@ -4,6 +4,7 @@
 // If anything fails, the server-rendered <ol> list stays visible as the fallback.
 import { incident, markReplayDone, recordPrediction } from './progress.ts';
 import { ICONS } from './pixel-icons.ts';
+import { pick, PREDICT_RIGHT, PREDICT_WRONG } from '../lib/quips.ts';
 
 interface Step {
   order: number; time: string; component: string; kind: string; state: string;
@@ -322,8 +323,8 @@ function mount(section: HTMLElement, data: ReplayData) {
     const gained = recordPrediction(data.id, s.order, correct);
     savedPreds[s.order] = correct;
     pFeedback.textContent = correct
-      ? `Correct: ${s.component} is next.${gained ? '' : already ? ' (Already counted earlier.)' : ''}`
-      : `Not this time. It was ${s.component}.`;
+      ? `Correct: ${s.component} is next. ${pick(PREDICT_RIGHT)}${gained ? '' : already ? ' (Already counted earlier.)' : ''}`
+      : `${pick(PREDICT_WRONG)} It was ${s.component}.`;
     player.classList.remove('predicting');
     pContinue.hidden = false;
     pContinue.focus();
