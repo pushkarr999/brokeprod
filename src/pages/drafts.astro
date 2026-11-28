@@ -1,0 +1,76 @@
+---
+// Owner tool (spec section 13): ready-to-paste social posts for every incident, newest first.
+// Not linked from the site and kept out of search engines.
+import Base from '../layouts/Base.astro';
+import { getIncidents, formatDate } from '../lib/incidents.ts';
+import { linkedinPost, xPost, xLength, incidentUrl } from '../lib/social.ts';
+
+const all = (await getIncidents()).sort((a, b) => b.data.date.localeCompare(a.data.date));
+const posts = all.map((e) => {
+  const input = { ...e.data, id: e.id };
+  const x = xPost(input);
+  return { e, li: linkedinPost(input), x, xLen: xLength(x) };
+});
+---
+<Base title="Social drafts" description="Ready-to-paste LinkedIn and X posts for every incident." noindex>
+  <div class="sd">
+    <h1>Social drafts</h1>
+    <p class="muted lead">
+      One LinkedIn post and one X post per incident, hooked on its interview question. They're built only from the incident's own
+      page, so they never claim more than the sources do. Read before posting, then paste. The link preview uses the incident's share image.
+    </p>
+    <ol class="sd-list">
+      {posts.map(({ e, li, x, xLen }) => (
+        <li class={`window sd-item t-${e.data.type}`}>
+          <div class="sd-head">
+            <a href={`/incidents/${e.id}/`} class="sd-title">{e.data.title}</a>
+            <span class="muted">{formatDate(e.data.date, e.data.date_precision)} · <a href={`/og/${e.id}.png`} target="_blank" rel="noopener">share image</a></span>
+          </div>
+          <div class="sd-posts">
+            <div>
+              <div class="sd-label"><span>LinkedIn</span><button type="button" class="sd-copy" data-target={`li-${e.id}`}>Copy</button></div>
+              <textarea id={`li-${e.id}`} rows="12" readonly>{li}</textarea>
+            </div>
+            <div>
+              <div class="sd-label"><span>X <span class="muted">({xLen}/280)</span></span><button type="button" class="sd-copy" data-target={`x-${e.id}`}>Copy</button></div>
+              <textarea id={`x-${e.id}`} rows="6" readonly>{x}</textarea>
+              <p class="muted sd-url">{incidentUrl(e.id)}</p>
+            </div>
+          </div>
+        </li>
+      ))}
+    </ol>
+  </div>
+</Base>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('.sd-copy').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const ta = document.getElementById(b.dataset.target!) as HTMLTextAreaElement;
+      let msg = 'Copied!';
+      try { await navigator.clipboard.writeText(ta.value); } catch { ta.select(); msg = 'Selected: press Ctrl+C'; }
+      const old = b.textContent;
+      b.textContent = msg;
+      setTimeout(() => (b.textContent = old), 1400);
+    }),
+  );
+</script>
+
+<style>
+  .lead { max-width: 64ch; }
+  .sd-list { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 18px; }
+  .sd-item { border-top: 6px solid var(--type, var(--gold)); }
+  .sd-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; margin-bottom: 12px; }
+  .sd-title { font-family: var(--font-display); font-size: var(--t-2); color: var(--ink); }
+  .sd-posts { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+  .sd-label { display: flex; justify-content: space-between; align-items: center; font-family: var(--font-display); margin-bottom: 6px; }
+  .sd-copy {
+    font: inherit; font-family: var(--font-display); color: #10123a; background: var(--gold); border: 2px solid #fff;
+    padding: 2px 12px; cursor: pointer;
+  }
+  textarea {
+    width: 100%; font: inherit; font-size: 15px; line-height: 1.45; color: var(--ink);
+    background: rgba(0, 0, 0, 0.32); border: 2px solid rgba(255, 255, 255, 0.35); border-radius: 4px; padding: 8px 10px; resize: vertical;
+  }
+  .sd-url { font-size: var(--t-0); word-break: break-all; margin: 6px 0 0; }
+</style>

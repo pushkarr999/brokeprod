@@ -178,6 +178,13 @@ for (const [name, viewport] of Object.entries(viewports)) {
   const left = Number((await page.locator('#iv-pos').textContent())?.match(/of (\d+)/)?.[1]);
   check(left === secTotal - 1, `[${name}] "only unrated" hides answered questions (${left})`);
   await noHScroll('interview');
+  await page.goto(`${base}/incidents/morris-worm-1988/`);
+  const og = await page.locator('meta[property="og:image"]').getAttribute('content');
+  const ogRes = await page.request.get(base + new URL(og).pathname);
+  check(ogRes.status() === 200 && ogRes.headers()['content-type']?.includes('image/png') && (await ogRes.body()).length > 10000, `[${name}] incident share image exists (${new URL(og).pathname})`);
+  await page.goto(`${base}/drafts/`);
+  check((await page.locator('meta[name="robots"]').getAttribute('content'))?.includes('noindex') && (await page.locator('.sd-item').count()) === incidents.length, `[${name}] social drafts page lists every incident and is noindex`);
+  await noHScroll('drafts');
   await page.evaluate(() => { try { localStorage.clear(); } catch {} });
 
   check(errors.length === 0, `[${name}] no JavaScript errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);

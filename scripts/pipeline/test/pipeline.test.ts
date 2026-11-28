@@ -21,6 +21,8 @@ import { backfillCandidates } from '../candidates.ts';
 import { workDir, loadOutcomes, writeJson, type SourceDoc } from '../lib/work.ts';
 import { emptyState, saveState, loadState } from '../lib/state.ts';
 import type { GeneratedIncident } from '../lib/gen-schema.ts';
+import { linkedinPost, xPost, xLength, incidentUrl, type SocialInput } from '../../../src/lib/social.ts';
+import { readdirSync } from 'node:fs';
 
 const feed = (id: string) => FEEDS.find((f) => f.id === id)!;
 const item = (over: Partial<FeedItem>): FeedItem => ({
@@ -284,5 +286,16 @@ describe('writing session end to end (stubbed fetch, fixture draft)', () => {
     assert.equal(JSON.parse(readFileSync(join(tmp, 'progress.json'), 'utf8'))['example.com/pm'].status, 'skipped');
     assert.equal(loadOutcomes().length, 2, 'one summary row per candidate');
     assert.equal(backfillCandidates(queue, { 'example.com/pm': { status: 'skipped', at: '', reason: '' } }, 1).length, 0);
+  });
+});
+
+describe('social drafts', () => {
+  test('every incident gets an X post within 280 characters and a LinkedIn post with its link', () => {
+    for (const f of readdirSync('src/content/incidents')) {
+      const d = yamlLoad(readFileSync(`src/content/incidents/${f}`, 'utf8')) as SocialInput;
+      const x = xPost(d);
+      assert.ok(xLength(x) <= 280, `${d.id}: X post is ${xLength(x)} characters`);
+      assert.ok(x.includes(incidentUrl(d.id)) && linkedinPost(d).includes(incidentUrl(d.id)), `${d.id}: link missing`);
+    }
   });
 });

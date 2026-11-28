@@ -64,7 +64,7 @@ const sections = [
   ['deeper', 'Go deeper'],
 ];
 ---
-<Base title={d.title} description={d.tagline} type="article">
+<Base title={d.title} description={d.tagline} type="article" image={`/og/${entry.id}.png`}>
   <article class={`incident t-${d.type}`} data-pagefind-body data-id={entry.id} data-severity={d.severity}>
     <header class="window incident-head">
       <div class="head-row">
