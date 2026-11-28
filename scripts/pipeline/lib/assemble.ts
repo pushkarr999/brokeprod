@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { dump as yamlDump } from 'js-yaml';
 import { incidentSchema } from '../../../src/lib/schema.ts';
 import type { GeneratedIncident } from './gen-schema.ts';
-import type { SourceDoc } from './claude.ts';
+import type { SourceDoc } from './work.ts';
 import { checkUrl, todayISO } from './http.ts';
 import { INCIDENT_DIR } from './existing.ts';
 

@@ -1,26 +1,34 @@
-# Weekly content pipeline (spec section 10): fetch -> filter -> wait for facts -> generate ->
-# find + verify links -> validate -> open a pull request for the owner to review and merge.
-name: Weekly incident pipeline
+# Weekly incident writer (spec section 10), on the owner's Claude Pro subscription. No API key.
+#
+#   1. collect + candidates  (free scripts: feeds, watch list, backfill queue, duplicate checks)
+#   2. Claude Code           writes up to N incidents by following .claude/commands/write-incidents.md
+#   3. summary + checks      then a pull request for the owner to review and merge
+#
+# Needs one secret: CLAUDE_CODE_OAUTH_TOKEN, made with `claude setup-token` on the owner's machine.
+# Runs share the owner's Pro usage limits, so N stays small and the run is scheduled overnight.
+name: Weekly incident writer
 on:
   schedule:
-    - cron: '0 6 * * 1'
+    - cron: '30 20 * * 6' # Saturday 20:30 UTC = Sunday 02:00 IST
   workflow_dispatch:
     inputs:
       max:
-        description: Maximum new incidents
-        default: '5'
-      budget:
-        description: Maximum estimated API spend (USD)
-        default: '5'
+        description: Maximum new incidents this run
+        default: '3'
 
 permissions:
   contents: write
   pull-requests: write
+  id-token: write
+
+concurrency:
+  group: incident-writer
+  cancel-in-progress: false
 
 jobs:
-  pipeline:
+  write:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,11 +43,30 @@ jobs:
           restore-keys: inbox-
       - name: Collect latest items
         run: node scripts/pipeline/collect.ts
-      - name: Run pipeline
+      - name: Build candidate list
+        id: cands
+        run: node scripts/pipeline/candidates.ts --max "${{ inputs.max || '3' }}"
+
+      - name: Write incidents with Claude Code
+        if: steps.cands.outputs.count != '0'
+        # If the Pro usage limit is hit mid-run, keep whatever was finished.
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-        run: node scripts/pipeline/run.ts --max "${{ inputs.max || '5' }}" --budget "${{ inputs.budget || '5' }}"
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: |
+            Read .claude/commands/write-incidents.md and follow it exactly in batch mode, with N = ${{ inputs.max || '3' }}.
+            The candidate list for today is already built at pipeline/out/candidates.md.
+          claude_args: >-
+            --model claude-sonnet-5-5
+            --max-turns 150
+            --allowedTools "Read,Write,Edit,Glob,Grep,WebSearch,Bash(node scripts/pipeline/candidates.ts:*),Bash(node scripts/pipeline/source.ts:*),Bash(node scripts/pipeline/finish.ts:*),Bash(node scripts/pipeline/decide.ts:*),Bash(node scripts/pipeline/summarize.ts:*),Bash(node scripts/validate-incidents.mjs:*)"
+
+      - name: Summary
+        run: node scripts/pipeline/summarize.ts "Weekly incident update $(date -u +%F)"
       - name: Schema check
         run: node scripts/validate-incidents.mjs
       - name: Read PR title
@@ -56,6 +83,7 @@ jobs:
           add-paths: |
             src/content/incidents/*.yaml
             pipeline/state.json
+            pipeline/backfill-progress.json
           commit-message: ${{ steps.meta.outputs.title }}
           title: ${{ steps.meta.outputs.title }}
           body-path: pipeline/out/summary.md

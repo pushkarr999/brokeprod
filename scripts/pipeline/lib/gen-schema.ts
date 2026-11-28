@@ -1,6 +1,6 @@
-// Schemas for model output (structured outputs). Deliberately plain (no min/max/regex) because
-// structured outputs support only a subset of JSON Schema; the strict site schema in
-// src/lib/schema.ts validates the assembled file afterwards.
+// Shape of draft.yaml, the file Claude Code writes for each incident. Deliberately loose: the
+// strict site schema in src/lib/schema.ts validates the assembled file afterwards, with
+// messages precise enough to fix the draft from.
 import { z } from 'zod';
 import { INCIDENT_TYPES, ROOT_CAUSES, DIFFICULTIES, COMPONENT_KINDS, STATES, QUESTION_TYPES } from '../../../src/lib/taxonomy.ts';
 
@@ -27,7 +27,7 @@ export const GeneratedIncident = z.object({
       state: z.enum(STATES),
       caption: z.string().describe('One or two plain sentences.'),
       connections: z.array(z.string()).describe('Exact component names (from other steps) that this step affects.'),
-      quick: z.boolean().describe('true for the 3-5 key steps shown at the quick depth.'),
+      quick: z.boolean().default(false).describe('true for the 3-5 key steps shown at the quick depth.'),
     }),
   ),
   impact: z.object({ affected: z.string(), duration: z.string(), cost: z.string() }),
@@ -52,18 +52,3 @@ export const GeneratedIncident = z.object({
   reviewer_notes: z.array(z.string()).describe('Anything the human reviewer should double-check: conflicting figures, inferences, gaps.'),
 });
 export type GeneratedIncident = z.infer<typeof GeneratedIncident>;
-
-export const TriageResult = z.object({
-  decisions: z.array(
-    z.object({
-      id: z.string().describe('The candidate id exactly as given.'),
-      decision: z.enum(['generate', 'watch', 'skip']),
-      reason: z.string(),
-      incident_name: z.string().describe('Short name of the underlying incident, e.g. "Cloudflare 18 November 2025 outage".'),
-      duplicate_of: z.string().describe('Id of an existing incident this duplicates, or "" if none.'),
-      search_query: z.string().describe('Web search query to find the official postmortem or advisory.'),
-      group: z.string().describe('Same value for candidates describing the same incident.'),
-    }),
-  ),
-});
-export type TriageResult = z.infer<typeof TriageResult>;

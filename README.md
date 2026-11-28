@@ -74,53 +74,54 @@ Rules live in [src/lib/game.ts](src/lib/game.ts) (pure, shared). Browser storage
 
 ## What's built (Phase 3): content automation
 
-Everything runs in GitHub Actions. You review and merge pull requests; merging publishes.
+New incidents are written by **Claude Code on the owner's Claude Pro subscription**. There is no API key and no per-token bill. Only the writing step uses AI. Fetching feeds, checking duplicates, saving sources, validating and checking links are plain scripts. You review and merge pull requests; merging publishes.
 
 | Workflow | When | What it does |
 |---|---|---|
 | `collect.yml` | daily | Reads every feed and caches the last 10 days of items (news feeds only list their latest few stories). |
-| `weekly.yml` | Mondays 06:00 UTC | The spec §10 pipeline, then opens a PR with new incident files and a review summary. |
-| `backfill.yml` | manual | Runs the same pipeline over 292 archive postmortems, 25 per run, and opens one PR per batch. |
+| `weekly.yml` | Sundays 02:00 IST | Builds the candidate list, runs Claude Code to write up to 3 incidents, then opens a PR with a review summary. |
 | `link-check.yml` | 1st of the month | Re-checks every link. Opens an issue for dead ones and a PR refreshing `checked` dates. |
 | `ci.yml` | every PR / push | Type check, schema check, pipeline tests, site build, and HTTP 200 check on links in changed files. |
 
-**Weekly pipeline** ([scripts/pipeline/run.ts](scripts/pipeline/run.ts)):
+**How a run works:**
 
-1. **Fetch:** 11 verified feeds (Cloudflare, Google Cloud, AWS post-event summaries, GitHub availability, Meta, Slack, Azure, CISA KEV, GitHub critical advisories, BleepingComputer, The Record), plus the daily inbox.
-2. **Filter:** drop duplicates of existing incidents (same URL, same CVE, or similar title + company + date). Score each item with keyword heuristics. Then Claude triages the shortlist into generate / watch / skip.
-3. **Wait for facts:** a real web search looks for the official postmortem or advisory. An entry is generated only with at least one official source or two established outlets. Otherwise it goes to the watch queue in `pipeline/state.json` for up to 6 weeks.
-4. **Generate:** Claude writes every field from the fetched source text only, as structured output, with unknowns as "not disclosed". The prompt includes the house style and an example entry.
-5. **Links:** go-deeper articles come only from search results (never model text) and must return HTTP 200 and match the incident. YouTube videos come from the Data API and are kept only if the title clearly matches.
-6. **Validate:** the site's strict schema, with one repair round, then live link checks.
-7. **PR:** files, plus a summary listing sources and the model's "check before merging" notes.
+1. **Candidates** ([candidates.ts](scripts/pipeline/candidates.ts), no AI). The list covers incidents still on the watch list, then fresh items from 11 feeds and the daily inbox, then the next entries from the backfill queue (292 historic postmortems from curated lists). The feeds are Cloudflare, Google Cloud, AWS post-event summaries, GitHub availability, Meta, Slack, Azure, CISA KEV, GitHub critical advisories, BleepingComputer and The Record. Duplicates of existing incidents are dropped.
+2. **Judging** (Claude Code). Each candidate is written, watched (major but no solid facts yet; retried for up to 6 runs) or skipped. Decisions are recorded with [decide.ts](scripts/pipeline/decide.ts) in `pipeline/state.json` and `pipeline/backfill-progress.json`.
+3. **Sources** ([source.ts](scripts/pipeline/source.ts), no AI). Every source URL is fetched, must return HTTP 200, and its text is saved to `pipeline/work/<slug>/S1.md`. The facts rule is checked: one official source, or two established outlets.
+4. **Writing** (Claude Code). The writer drafts every field from the saved source text only, with unknowns as "not disclosed", following [.claude/commands/write-incidents.md](.claude/commands/write-incidents.md).
+5. **Links** (source.ts). Go-deeper links must be live, from official or established hosts, and about the incident. YouTube videos are verified through YouTube's free oEmbed endpoint. URLs never come from model memory.
+6. **Finish** ([finish.ts](scripts/pipeline/finish.ts), no AI). The site's strict schema, a duplicate check, a topic check on links and a live link check all run, then the incident file is written. The writer fixes any listed problems and re-runs.
+7. **PR**: the new files, plus a summary listing sources and the writer's "check before merging" notes.
 
-**Run locally:**
+**Write incidents yourself** (also uses your Pro plan). Open Claude Code in this folder and run:
+
+```
+/write-incidents            # batch: up to 3 from the candidate list
+/write-incidents 5          # batch: up to 5
+/write-incidents Cloudflare outage December 2025   # one incident by name
+```
+
+Then review the new files in `src/content/incidents/`, commit and push.
+
+**Other commands:**
 
 ```bash
-npm run test:pipeline                 # unit + integration tests (fake Claude, no network)
-npm run pipeline:dry                  # read live feeds, show the shortlist; no API calls, no writes
-ANTHROPIC_API_KEY=... npm run pipeline:weekly -- --max 2 --budget 2
-node scripts/pipeline/backfill.ts build                       # rebuild the archive queue
-ANTHROPIC_API_KEY=... node scripts/pipeline/backfill.ts run --batch 3 --budget 3
-npm run pipeline:links                # monthly link check
+npm run test:pipeline              # unit + integration tests (stubbed network, no AI)
+npm run pipeline:candidates        # build today's candidate list (add -- --dry-run to leave state.json alone)
+npm run pipeline:backfill-status   # how much of the backfill queue is left
+node scripts/pipeline/backfill.ts build   # rebuild the backfill queue from the curated lists
+npm run pipeline:links             # monthly link check
 ```
 
 **Setup (owner):**
 
-1. Push the repo to GitHub.
-2. In Settings → Actions → General, allow GitHub Actions to create pull requests.
-3. Add repository secrets:
-   - `ANTHROPIC_API_KEY` (required).
-   - `YOUTUBE_API_KEY` (optional; videos are skipped without it).
-   - `PIPELINE_PR_TOKEN` (optional). A fine-grained token with contents and pull-request write access, so CI also runs on the bot's PRs; PRs opened with the default token skip CI.
-4. Connect the repo to Cloudflare Pages or Vercel (build command `npm run build`, output `dist`) so merges publish automatically.
+1. In Settings → Actions → General, allow GitHub Actions to create and approve pull requests.
+2. On your machine, run `claude setup-token`. Add the token it prints as the repository secret `CLAUDE_CODE_OAUTH_TOKEN`.
+3. Optional secrets:
+   - `YOUTUBE_API_KEY`: a free key that adds a search for explainer videos.
+   - `PIPELINE_PR_TOKEN`: a fine-grained token with contents and pull-request write access, so CI also runs on the bot's PRs. PRs opened with the default token skip CI.
 
-**Model and cost:**
-
-- The default model is `claude-sonnet-5-5`, with server-side fallbacks for refusals. Override it with the `PIPELINE_MODEL` env var (for example `claude-opus-5-5`). If you change it, update the price constants in `scripts/pipeline/lib/claude.ts` so the budget cap stays accurate.
-- The pipeline calls the Claude API, which is billed separately from a Claude Pro/Max subscription and needs API credits.
-- Each run stops at a budget cap: weekly $5, backfill $40 by default. It writes whatever finished before the cap.
-- The system prompt is cached across incidents in a run.
+**Usage limits:** the weekly run shares your Pro plan's usage limits with your own Claude chats. That's why it writes at most 3 incidents and runs overnight. If the limit is hit mid-run, whatever finished still goes into the PR. Start a run by hand from the Actions tab (Weekly incident writer → Run workflow) to choose a different number.
 
 ## Project layout
 
@@ -132,7 +133,8 @@ src/components/          cards, badges, severity meter, logo
 src/scripts/             client code: progress store, incident page, replay player, pixel icons
 src/styles/              global.css (tokens + RPG windows), game.css (quiz, player, game UI)
 scripts/                 validate-incidents.mjs, smoke.mjs
-scripts/pipeline/        weekly run, daily collect, backfill, link check, lib/, tests
-pipeline/                state.json (watch queue), backfill queue + progress
-.github/workflows/       ci, collect, weekly, backfill, link-check
+scripts/pipeline/        candidates, source, finish, decide, summarize, collect, backfill queue, link check, lib/, tests
+pipeline/                state.json (watch queue), backfill queue + progress; work/ (local, ignored)
+.claude/commands/        write-incidents.md: the writer's instructions (weekly run and /write-incidents)
+.github/workflows/       ci, collect, weekly, link-check
 ```

@@ -1,9 +1,8 @@
-// Gathering source documents and "Go deeper" links (spec sections 8-10).
-// Every URL comes from a feed item or a real web search result, and is fetched before use.
-import { fetchText, htmlToText, hostname, checkUrl, todayISO } from './http.ts';
-import { tokens, jaccard, normalizeUrl } from './existing.ts';
-import type { SearchResult, SourceDoc } from './claude.ts';
-import type { Link } from './assemble.ts';
+// Source documents and link rules (spec sections 8-10).
+// Every URL is fetched before use; nothing is written from a page that wasn't fetched.
+import { fetchText, htmlToText, hostname } from './http.ts';
+import { tokens, jaccard } from './existing.ts';
+import type { SourceDoc } from './work.ts';
 
 /** Vendors, status pages and authorities whose pages count as official postmortems/advisories. */
 const OFFICIAL_HOSTS = [
@@ -72,7 +71,7 @@ export async function fetchDoc(url: string, id: string, official: boolean, fallb
 }
 
 /** Rule from spec section 10 step 3: at least one official source, or two independent reputable outlets. */
-export function factsSufficient(docs: SourceDoc[]): boolean {
+export function factsSufficient(docs: Pick<SourceDoc, 'url' | 'official'>[]): boolean {
   if (docs.some((d) => d.official)) return true;
   const outlets = new Set(docs.filter((d) => isReputableUrl(d.url)).map((d) => hostname(d.url)));
   return outlets.size >= 2;
@@ -85,51 +84,4 @@ export function relevant(name: string, title: string, min = 0.2): boolean {
   let shared = 0;
   for (const t of a) if (b.has(t)) shared++;
   return shared >= 2 || jaccard(a, b) >= min;
-}
-
-/**
- * From search results, pick extra source documents (official first, then reputable) to fetch,
- * skipping URLs already in hand.
- */
-export async function gatherDocs(
-  name: string,
-  seed: SourceDoc[],
-  results: SearchResult[],
-  officialHosts: string[] = [],
-  maxDocs = 3,
-): Promise<SourceDoc[]> {
-  const docs = [...seed];
-  const have = new Set(docs.map((d) => normalizeUrl(d.url)));
-  const ranked = results
-    .filter((r) => !have.has(normalizeUrl(r.url)))
-    .filter((r) => relevant(name, r.title, 0.15))
-    .map((r) => ({ r, official: isOfficialUrl(r.url, officialHosts), reputable: isReputableUrl(r.url) }))
-    .filter((x) => x.official || x.reputable)
-    .sort((a, b) => Number(b.official) - Number(a.official));
-  for (const { r, official } of ranked) {
-    if (docs.length >= maxDocs) break;
-    const doc = await fetchDoc(r.url, `S${docs.length + 1}`, official, r.title);
-    if (doc && !have.has(normalizeUrl(doc.url))) {
-      have.add(normalizeUrl(doc.url));
-      docs.push(doc);
-    }
-  }
-  return docs;
-}
-
-/** Go-deeper articles: reputable or official search results not used as sources, verified HTTP 200. */
-export async function pickGoDeeper(name: string, results: SearchResult[], exclude: string[], max = 4): Promise<Link[]> {
-  const skip = new Set(exclude.map(normalizeUrl));
-  const out: Link[] = [];
-  for (const r of results) {
-    if (out.length >= max) break;
-    if (skip.has(normalizeUrl(r.url))) continue;
-    if (/youtube\.com|youtu\.be/.test(r.url)) continue; // videos come from the YouTube API step
-    if (!(isReputableUrl(r.url) || isOfficialUrl(r.url))) continue;
-    if (!relevant(name, r.title)) continue;
-    if ((await checkUrl(r.url)) !== 200) continue;
-    skip.add(normalizeUrl(r.url));
-    out.push({ title: r.title, url: r.url, type: isOfficialUrl(r.url) ? 'report' : 'article', source: publisherFor(r.url, r.title), checked: todayISO() });
-  }
-  return out;
 }

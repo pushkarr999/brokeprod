@@ -12,14 +12,13 @@
     "smoke": "node scripts/smoke.mjs",
     "astro": "astro",
     "test:pipeline": "node --test \"scripts/pipeline/test/*.test.ts\"",
-    "pipeline:dry": "node scripts/pipeline/run.ts --dry-run",
-    "pipeline:weekly": "node scripts/pipeline/run.ts",
     "pipeline:collect": "node scripts/pipeline/collect.ts",
-    "pipeline:backfill": "node scripts/pipeline/backfill.ts run",
-    "pipeline:links": "node scripts/pipeline/links-check.ts"
+    "pipeline:links": "node scripts/pipeline/links-check.ts",
+    "pipeline:candidates": "node scripts/pipeline/candidates.ts",
+    "pipeline:summary": "node scripts/pipeline/summarize.ts",
+    "pipeline:backfill-status": "node scripts/pipeline/backfill.ts status"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.14.0",
     "astro": "^7.4.13",
     "fast-xml-parser": "^5.12.1",
     "marked": "^18.3.0",

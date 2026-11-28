@@ -1,9 +1,11 @@
-// Unit + integration tests for the pipeline. No network or API key needed:
-// Claude is a fake and fetch is stubbed.  Run: npm run test:pipeline
+// Unit + integration tests for the pipeline. No network, token or AI needed: fetch is stubbed
+// and the "draft" is a fixture standing in for what Claude Code writes.  Run: npm run test:pipeline
 import { test, describe, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { load as yamlLoad } from 'js-yaml';
+import { readFileSync, writeFileSync, mkdtempSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { load as yamlLoad, dump as yamlDump } from 'js-yaml';
 import { parseRss, parseKev, parseGcp, parseGhsa, parseAwsPes, FEEDS, type FeedItem } from '../lib/feeds.ts';
 import { scoreItem, prefilter } from '../lib/prefilter.ts';
 import { loadExisting, findDuplicate, slugify } from '../lib/existing.ts';
@@ -11,9 +13,13 @@ import { parseDanluu, parseK8s } from '../backfill.ts';
 import { factsSufficient, relevant, isFirstParty, unwrapArchive } from '../lib/sources.ts';
 import { titleMatches } from '../lib/youtube.ts';
 import { assemble, validateIncident, normalize } from '../lib/assemble.ts';
-import { processCandidate } from '../lib/process.ts';
 import { htmlToText } from '../lib/http.ts';
-import type { ClaudeApi, SearchResult, SourceDoc } from '../lib/claude.ts';
+import { addSource, addLink } from '../source.ts';
+import { finish } from '../finish.ts';
+import { decide } from '../lib/decisions.ts';
+import { backfillCandidates } from '../candidates.ts';
+import { workDir, loadOutcomes, writeJson, type SourceDoc } from '../lib/work.ts';
+import { emptyState, saveState, loadState } from '../lib/state.ts';
 import type { GeneratedIncident } from '../lib/gen-schema.ts';
 
 const feed = (id: string) => FEEDS.find((f) => f.id === id)!;
@@ -175,57 +181,108 @@ describe('assemble + strict validation', () => {
   });
 });
 
-describe('processCandidate end to end (fake Claude, stubbed fetch)', () => {
+describe('writing session end to end (stubbed fetch, fixture draft)', () => {
   const realFetch = globalThis.fetch;
   const page = (title: string) => `<html><head><title>${title}</title></head><body><article><p>${'The rollout reached seven of eight servers. '.repeat(40)}</p></article></body></html>`;
+  let tmp: string;
   beforeEach(() => {
+    tmp = mkdtempSync(join(tmpdir(), 'brokeprod-'));
+    process.env.PIPELINE_WORK_DIR = join(tmp, 'work');
+    process.env.PIPELINE_OUT_DIR = join(tmp, 'out');
+    process.env.PIPELINE_PROGRESS_PATH = join(tmp, 'progress.json');
     globalThis.fetch = (async (url: string | URL) => {
       const u = String(url);
       if (u.includes('missing')) return new Response('nope', { status: 404 });
-      return new Response(page(u.includes('bleeping') ? 'Example Corp rollout outage | BleepingComputer' : 'Postmortem: Example Corp rollout incident'), { status: 200, headers: { 'content-type': 'text/html' } });
+      if (u.includes('youtube.com/oembed')) return Response.json({ title: 'Example Corp rollout, explained', author_name: 'Talks Channel' });
+      const title = u.includes('bleeping') ? 'Example Corp rollout outage | BleepingComputer' : u.includes('theregister') ? 'Example Corp rollout fail | The Register' : 'Postmortem: Example Corp rollout incident';
+      return new Response(page(title), { status: 200, headers: { 'content-type': 'text/html' } });
     }) as typeof fetch;
   });
-  afterEach(() => { globalThis.fetch = realFetch; });
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+    delete process.env.PIPELINE_WORK_DIR;
+    delete process.env.PIPELINE_OUT_DIR;
+    delete process.env.PIPELINE_PROGRESS_PATH;
+  });
+  const writeDraft = (slug: string, g: GeneratedIncident) => writeFileSync(join(workDir(slug), 'draft.yaml'), yamlDump(g, { lineWidth: -1 }));
 
-  function fakeClaude(results: SearchResult[], outputs: (GeneratedIncident | null)[]): ClaudeApi & { generateCalls: number } {
-    const api = {
-      generateCalls: 0,
-      spentUsd: () => 0,
-      triage: async () => ({ decisions: [] }),
-      search: async () => results,
-      generate: async () => ({ data: outputs[Math.min(api.generateCalls++, outputs.length - 1)], stop: 'end_turn' }),
-    };
-    return api;
-  }
+  test('sources: saves fetched text, detects official pages, applies the facts rule', async () => {
+    const one = await addSource('ex', 'https://www.bleepingcomputer.com/news/example/');
+    assert.ok(one.ok);
+    assert.match(one.message, /NOT met/);
+    const two = await addSource('ex', 'https://www.theregister.com/2026/03/04/example/');
+    assert.match(two.message, /Facts rule: met/);
+    assert.ok(existsSync(join(workDir('ex'), 'S2.md')));
+    assert.equal((await addSource('ex', 'https://missing.example.com/x')).ok, false);
+    const official = await addSource('ex2', 'https://blog.cloudflare.com/example-postmortem/');
+    assert.match(official.message, /official, /);
+  });
 
-  test('writes (dry run) after one repair round, with sources and verified go-deeper links', async () => {
+  test('go deeper links: only live pages from known hosts, YouTube checked via oEmbed', async () => {
+    await addSource('ex', 'https://blog.cloudflare.com/example-postmortem/');
+    assert.equal((await addLink('ex', 'https://random-blog.example.net/post')).ok, false);
+    assert.equal((await addLink('ex', 'https://www.theregister.com/missing/page')).ok, false);
+    assert.ok((await addLink('ex', 'https://www.bleepingcomputer.com/news/example/')).ok);
+    const v = await addLink('ex', 'https://youtu.be/abcdefgh123');
+    assert.ok(v.ok, v.message);
+    assert.equal((await addLink('ex', 'https://blog.cloudflare.com/example-postmortem/')).ok, false, 'a source is not also a link');
+  });
+
+  test('finish: reports problems for a broken draft, then validates a fixed one (dry run)', async () => {
+    await addSource('ex', 'https://blog.example.com/postmortem', true);
     const broken = fakeGenerated();
-    broken.replay_steps.forEach((s) => (s.quick = false)); // fails the strict schema -> repair
-    const claude = fakeClaude(
-      [{ url: 'https://www.bleepingcomputer.com/news/example-corp-rollout-outage/', title: 'Example Corp rollout outage explained', pageAge: null }],
-      [broken, fakeGenerated()],
-    );
-    const o = await processCandidate({ name: 'Example Corp rollout incident', seedUrl: 'https://blog.example.com/postmortem', seedOfficial: true }, claude, loadExisting(), { dryRun: true });
-    assert.equal(o.status, 'written', o.reason);
-    assert.equal(claude.generateCalls, 2);
-    assert.equal(o.id, 'example-corp-half-finished-rollout-2026');
-    assert.ok(o.sources!.some((s) => s.url === 'https://blog.example.com/postmortem'));
+    broken.replay_steps.forEach((s) => (s.quick = false));
+    broken.sources_used = ['S1', 'S9'];
+    writeDraft('ex', broken);
+    let r = await finish('ex', { dryRun: true });
+    assert.equal(r.status, 'invalid');
+    assert.ok(r.problems.some((p) => p.includes('S9')));
+    broken.sources_used = ['S1'];
+    writeDraft('ex', broken);
+    r = await finish('ex', { dryRun: true });
+    assert.ok(r.problems.some((p) => p.includes('quick')), r.problems.join('; '));
+    writeDraft('ex', fakeGenerated());
+    writeJson(join(workDir('ex'), 'links.json'), [{ title: 'Never Gonna Give You Up', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', type: 'video', source: 'YouTube', checked: '2026-01-01' }]);
+    r = await finish('ex', { dryRun: true });
+    assert.ok(r.problems.some((p) => p.includes('unrelated')), 'off-topic links are rejected');
+    writeJson(join(workDir('ex'), 'links.json'), [{ title: 'Example Corp half-finished rollout explained', url: 'https://www.youtube.com/watch?v=abcdefgh123', type: 'video', source: 'YouTube', checked: '2026-01-01' }]);
+    r = await finish('ex', { dryRun: true });
+    assert.equal(r.status, 'written', r.problems.join('; '));
+    assert.equal(r.id, 'example-corp-half-finished-rollout-2026');
   });
 
-  test('waits (watch) when there is no official source and only one outlet', async () => {
-    const claude = fakeClaude([], [fakeGenerated()]);
-    const o = await processCandidate({ name: 'Example Corp rollout incident', seedUrl: 'https://www.bleepingcomputer.com/news/x/', seedOfficial: false }, claude, loadExisting(), { dryRun: true });
-    assert.equal(o.status, 'watch');
-    assert.equal(claude.generateCalls, 0);
-  });
-
-  test('reports a duplicate instead of writing a second copy', async () => {
+  test('finish: refuses to write without the facts rule, and catches duplicates', async () => {
+    await addSource('thin', 'https://www.bleepingcomputer.com/news/example/');
+    writeDraft('thin', fakeGenerated());
+    assert.match((await finish('thin', { dryRun: true })).problems[0], /Facts rule/);
+    await addSource('dup', 'https://blog.example.com/postmortem', true);
     const g = fakeGenerated();
     g.title = "Knight Capital's $460 Million Deploy";
     g.companies = ['Knight Capital'];
     g.date = '2012-08-01';
-    const claude = fakeClaude([], [g]);
-    const o = await processCandidate({ name: 'Knight Capital trading loss', seedUrl: 'https://blog.example.com/postmortem', seedOfficial: true }, claude, loadExisting(), { dryRun: true });
-    assert.equal(o.status, 'duplicate');
+    writeDraft('dup', g);
+    const r = await finish('dup', { dryRun: true });
+    assert.equal(r.status, 'duplicate');
+    assert.equal(r.id, 'knight-capital-2012');
+  });
+
+  test('decisions: watch carries the feed item forward, backfill entries are marked done', () => {
+    const statePath = join(tmp, 'state.json');
+    saveState(emptyState(), statePath);
+    const news = item({ id: 'bc:1', title: 'Big Corp outage', url: 'https://www.bleepingcomputer.com/news/big/' });
+    const queue = [{ key: 'example.com/pm', name: 'Example: thing broke', url: 'https://example.com/pm', hint: '', origin: "Dan Luu's post-mortems list" }];
+    writeJson(join(tmp, 'out', 'candidates.json'), {
+      max: 3,
+      candidates: [{ key: 'bc:1', origin: 'news', name: news.title, url: news.url, official: false, hint: '', item: news }, ...backfillCandidates(queue, {}, 1)],
+    });
+    decide('bc:1', { status: 'watch', name: news.title, reason: 'No postmortem yet.' }, statePath);
+    decide('bc:1', { status: 'watch', name: news.title, reason: 'Still nothing.' }, statePath);
+    const st = loadState(statePath);
+    assert.equal(st.watch.length, 1);
+    assert.equal(st.watch[0].attempts, 2);
+    decide('example.com/pm', { status: 'skipped', name: 'Example', reason: 'Trivial.' }, statePath);
+    assert.equal(JSON.parse(readFileSync(join(tmp, 'progress.json'), 'utf8'))['example.com/pm'].status, 'skipped');
+    assert.equal(loadOutcomes().length, 2, 'one summary row per candidate');
+    assert.equal(backfillCandidates(queue, { 'example.com/pm': { status: 'skipped', at: '', reason: '' } }, 1).length, 0);
   });
 });
