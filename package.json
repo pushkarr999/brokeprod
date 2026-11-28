@@ -11,7 +11,7 @@
     "check:links": "node scripts/validate-incidents.mjs --links",
     "smoke": "node scripts/smoke.mjs",
     "astro": "astro",
-    "test:pipeline": "node --test scripts/pipeline/test/",
+    "test:pipeline": "node --test \"scripts/pipeline/test/*.test.ts\"",
     "pipeline:dry": "node scripts/pipeline/run.ts --dry-run",
     "pipeline:weekly": "node scripts/pipeline/run.ts",
     "pipeline:collect": "node scripts/pipeline/collect.ts",
