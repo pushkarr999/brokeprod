@@ -1,7 +1,7 @@
 import { defineConfig } from 'astro/config';
 
 export default defineConfig({
-  site: 'https://example.com', // TODO: replace once the domain is chosen
+  site: 'https://brokeprod.pages.dev', // switch to https://brokeprod.com if that domain is bought
   trailingSlash: 'ignore',
   build: { format: 'directory' },
 });

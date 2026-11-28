@@ -2,7 +2,7 @@
 
 A game-like site for learning from real tech outages, security breaches, vulnerabilities and supply chain attacks. Each incident is explained at three reading depths, replayed step by step, and turned into quiz and interview practice. See [the product spec](./Learn%20From%20Failure%20%E2%80%93%20Product%20Spec%20for%20Claude%20Code.md).
 
-> Name chosen 2026-11-28. Planned domain: `brokeprod.com` (not yet registered); free launch option: `brokeprod.pages.dev`.
+> Live at **https://brokeprod.pages.dev** (Cloudflare Pages, deployed from `main`). `brokeprod.com` is available if a custom domain is wanted later.
 
 ## Run it
 
