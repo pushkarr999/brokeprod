@@ -22,7 +22,7 @@ function initDepths(id: string, severity: number) {
   const panels = [...document.querySelectorAll<HTMLElement>('.depth-panel')];
   const steps = [...document.querySelectorAll<HTMLElement>('.replay .step')];
   const quickNote = document.querySelector<HTMLElement>('.replay-quick-note');
-  const KEY = 'faultline:depth';
+  const KEY = 'brokeprod:depth';
   if (!menu || !tabs.length) return;
 
   let current: Depth = 'quick';

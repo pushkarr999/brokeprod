@@ -5,7 +5,7 @@ import {
   type Progress, type IncidentProgress, type Depth, type Rating, type IndexEntry,
 } from '../lib/game.ts';
 
-const KEY = 'faultline:progress:v1';
+const KEY = 'brokeprod:progress:v1';
 let memory: Progress | null = null;
 let indexPromise: Promise<IndexEntry[]> | null = null;
 

@@ -10,7 +10,7 @@ interface Props {
   type?: 'website' | 'article';
 }
 const { title, description, type = 'website' } = Astro.props;
-const SITE = 'Fault Line';
+const SITE = 'Broke Prod';
 const fullTitle = title === SITE ? `${SITE} — learn from real tech failures` : `${title} | ${SITE}`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const path = Astro.url.pathname;
@@ -48,7 +48,7 @@ const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWi
     <a class="skip" href="#main">Skip to content</a>
     <header class="site-header">
       <div class="wrap">
-        <a class="logo" href="/"><LogoMark />Fault Line</a>
+        <a class="logo" href="/"><LogoMark />Broke Prod</a>
         <div class="header-right">
           <nav class="nav" aria-label="Main">
             {nav.map((n) => <a href={n.href} aria-current={isCurrent(n.href) ? 'page' : undefined}>{n.label}</a>)}

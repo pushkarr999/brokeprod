@@ -130,7 +130,7 @@ for (const [name, viewport] of Object.entries(viewports)) {
   await page.locator('#interview details summary').first().click();
   await page.locator('#interview .rate button[data-rating="got"]').first().click();
   check(await page.locator('#interview .rate.is-rated').count() === 1, `[${name}] interview self-rating records`);
-  const xp = await page.evaluate(() => JSON.parse(localStorage.getItem('faultline:progress:v1') || '{}').xp || 0);
+  const xp = await page.evaluate(() => JSON.parse(localStorage.getItem('brokeprod:progress:v1') || '{}').xp || 0);
   check(xp > 0, `[${name}] XP is saved to localStorage (${xp})`);
   await page.reload();
   check(await page.locator('.quiz .answered-right').count() === qn, `[${name}] quiz answers persist after reload`);

@@ -136,7 +136,7 @@ export function createClaude(maxUsd: number): ClaudeApi {
   };
 }
 
-export const TRIAGE_SYSTEM = `You triage items from tech news and status feeds for "Fault Line", an educational archive of major tech outages, security breaches, exploited vulnerabilities and supply chain attacks.
+export const TRIAGE_SYSTEM = `You triage items from tech news and status feeds for "Broke Prod", an educational archive of major tech outages, security breaches, exploited vulnerabilities and supply chain attacks.
 
 For each candidate decide:
 - "generate": a major incident (big company or widely used software, wide impact, CVSS 9+ / actively exploited in a widely deployed product, or a notable supply chain compromise) AND the item already contains, or clearly points to, solid facts: an official postmortem, incident report, vendor or government advisory, or detailed reporting from an established outlet.

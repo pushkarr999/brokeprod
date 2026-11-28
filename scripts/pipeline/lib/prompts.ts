@@ -13,7 +13,7 @@ function styleExample(): string {
 }
 
 export function generationSystemPrompt(): string {
-  return `You write incident entries for "Fault Line", a game-like learning site where students, junior developers and interview preppers learn from real tech outages, security breaches, exploited vulnerabilities and supply chain attacks.
+  return `You write incident entries for "Broke Prod", a game-like learning site where students, junior developers and interview preppers learn from real tech outages, security breaches, exploited vulnerabilities and supply chain attacks.
 
 # Accuracy rules (most important)
 - Use ONLY facts stated in the provided source documents. Do not add facts from memory, even if you are confident.
@@ -60,7 +60,7 @@ ${d.text}
 </document>`,
     )
     .join('\n\n');
-  return `Write the Fault Line entry for: ${name}
+  return `Write the Broke Prod entry for: ${name}
 ${hint ? `\nContext from the feed: ${hint}\n` : ''}
 Source documents:
 

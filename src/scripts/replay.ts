@@ -117,7 +117,7 @@ function mount(section: HTMLElement, data: ReplayData) {
 
   // ---------- State ----------
   let depth = 'quick';
-  try { depth = localStorage.getItem('faultline:depth') || 'quick'; } catch {}
+  try { depth = localStorage.getItem('brokeprod:depth') || 'quick'; } catch {}
   let steps = filterSteps();
   let i = 0;
   let playing = false;
@@ -125,7 +125,7 @@ function mount(section: HTMLElement, data: ReplayData) {
   let pendingPredictFor: number | null = null; // index in `steps` awaiting a guess
   const answeredThisSession = new Set<number>(); // step orders
   const savedPreds = incident(data.id).predictions;
-  try { predictBox.checked = localStorage.getItem('faultline:predict') === '1'; } catch {}
+  try { predictBox.checked = localStorage.getItem('brokeprod:predict') === '1'; } catch {}
 
   function filterSteps() {
     return depth === 'quick' ? allSteps.filter((s) => s.quick) : allSteps;
@@ -378,7 +378,7 @@ function mount(section: HTMLElement, data: ReplayData) {
   bRestart.addEventListener('click', () => { stop(); answeredThisSession.clear(); go(0, false); });
   speed.addEventListener('change', () => { if (playing) schedule(); });
   predictBox.addEventListener('change', () => {
-    try { localStorage.setItem('faultline:predict', predictBox.checked ? '1' : '0'); } catch {}
+    try { localStorage.setItem('brokeprod:predict', predictBox.checked ? '1' : '0'); } catch {}
     if (!predictBox.checked) hidePredict();
   });
 
