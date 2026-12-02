@@ -194,17 +194,17 @@ go_deeper:
     url: https://en.wikipedia.org/wiki/Meltdown_(security_vulnerability)
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
 sources:
   - title: Reading privileged memory with a side-channel
     url: https://projectzero.google/2018/01/reading-privileged-memory-with-side.html
     type: report
     source: Google Project Zero
-    checked: 2026-11-25
+    checked: 2026-12-02
   - title: Meltdown and Spectre
     url: https://meltdownattack.com/
     type: report
     source: Graz University of Technology et al.
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

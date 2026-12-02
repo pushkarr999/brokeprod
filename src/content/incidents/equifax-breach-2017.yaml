@@ -187,11 +187,11 @@ sources:
     url: https://en.wikipedia.org/wiki/2017_Equifax_data_breach
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
   - title: CVE-2017-5638 Detail (Apache Struts)
     url: https://nvd.nist.gov/vuln/detail/cve-2017-5638
     type: advisory
     source: NIST National Vulnerability Database
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

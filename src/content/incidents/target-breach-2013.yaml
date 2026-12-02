@@ -188,17 +188,17 @@ go_deeper:
     url: https://en.wikipedia.org/wiki/Supply_chain_attack
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
 sources:
   - title: Target Hackers Broke in Via HVAC Company
     url: https://krebsonsecurity.com/2014/02/target-hackers-broke-in-via-hvac-company/
     type: article
     source: KrebsOnSecurity
-    checked: 2026-11-25
+    checked: 2026-12-02
   - title: History of Target Corporation — 2013 data breach
     url: https://en.wikipedia.org/wiki/2013_Target_data_breach
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

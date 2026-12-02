@@ -188,12 +188,12 @@ go_deeper:
     url: https://en.wikipedia.org/wiki/Mirai_(malware)
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
 sources:
   - title: DDoS attacks on Dyn
     url: https://en.wikipedia.org/wiki/2016_Dyn_cyberattack
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

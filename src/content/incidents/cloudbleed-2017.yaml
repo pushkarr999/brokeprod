@@ -195,6 +195,6 @@ sources:
     url: https://blog.cloudflare.com/incident-report-on-memory-leak-caused-by-cloudflare-parser-bug/
     type: postmortem
     source: Cloudflare Blog
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

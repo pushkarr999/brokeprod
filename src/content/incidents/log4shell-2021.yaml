@@ -197,17 +197,17 @@ go_deeper:
     url: https://en.wikipedia.org/wiki/Log4Shell
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
 sources:
   - title: CVE-2021-44228 Detail
     url: https://nvd.nist.gov/vuln/detail/cve-2021-44228
     type: advisory
     source: NIST National Vulnerability Database
-    checked: 2026-11-25
+    checked: 2026-12-02
   - title: Apache Log4j Vulnerability Guidance
     url: https://www.cisa.gov/news-events/news/apache-log4j-vulnerability-guidance
     type: advisory
     source: CISA
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

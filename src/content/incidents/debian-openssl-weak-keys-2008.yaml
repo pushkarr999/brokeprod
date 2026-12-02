@@ -188,16 +188,16 @@ sources:
     url: https://nvd.nist.gov/vuln/detail/cve-2008-0166
     type: advisory
     source: NIST National Vulnerability Database
-    checked: 2026-11-25
+    checked: 2026-12-02
   - title: OpenSSL — Predictable private keys (Debian-specific)
     url: https://en.wikipedia.org/wiki/OpenSSL
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
   - title: Random number generator attack — Debian OpenSSL
     url: https://en.wikipedia.org/wiki/Random_number_generator_attack
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

@@ -191,17 +191,17 @@ go_deeper:
     url: https://www.cisa.gov/news-events/alerts/2024/03/29/reported-supply-chain-compromise-affecting-xz-utils-data-compression-library-cve-2024-3094
     type: advisory
     source: CISA
-    checked: 2026-11-25
+    checked: 2026-12-02
   - title: XZ Utils backdoor
     url: https://en.wikipedia.org/wiki/XZ_Utils_backdoor
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
 sources:
   - title: backdoor in upstream xz/liblzma leading to ssh server compromise
     url: https://www.openwall.com/lists/oss-security/2024/03/29/4
     type: postmortem
     source: oss-security (Andres Freund)
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

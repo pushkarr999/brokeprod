@@ -186,12 +186,12 @@ go_deeper:
     url: https://github.com/dominictarr/event-stream/issues/116
     type: article
     source: GitHub
-    checked: 2026-11-25
+    checked: 2026-12-02
 sources:
   - title: Details about the event-stream incident
     url: https://blog.npmjs.org/post/180565383195/details-about-the-event-stream-incident
     type: postmortem
     source: npm Blog
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

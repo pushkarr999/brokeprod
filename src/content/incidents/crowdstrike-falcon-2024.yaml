@@ -203,17 +203,17 @@ go_deeper:
     url: https://en.wikipedia.org/wiki/2024_CrowdStrike-related_IT_outages
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
 sources:
   - title: External Technical Root Cause Analysis — Channel File 291
     url: https://www.crowdstrike.com/wp-content/uploads/2024/08/Channel-File-291-Incident-Root-Cause-Analysis-08.06.2024.pdf
     type: postmortem
     source: CrowdStrike
-    checked: 2026-11-25
+    checked: 2026-12-02
   - title: Helping our customers through the CrowdStrike outage
     url: https://blogs.microsoft.com/blog/2024/07/20/helping-our-customers-through-the-crowdstrike-outage/
     type: article
     source: Official Microsoft Blog
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

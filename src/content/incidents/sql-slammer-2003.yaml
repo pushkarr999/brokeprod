@@ -189,12 +189,12 @@ go_deeper:
     url: https://en.wikipedia.org/wiki/SQL_Slammer
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
 sources:
   - title: The Spread of the Sapphire/Slammer Worm
     url: https://www.caida.org/catalog/papers/2003_sapphire/
     type: report
     source: CAIDA
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

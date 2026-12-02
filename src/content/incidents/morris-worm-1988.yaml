@@ -186,12 +186,12 @@ go_deeper:
     url: https://www.rfc-editor.org/rfc/rfc1135.html
     type: report
     source: RFC Editor
-    checked: 2026-11-25
+    checked: 2026-12-02
 sources:
   - title: Morris worm
     url: https://en.wikipedia.org/wiki/Morris_worm
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

@@ -195,12 +195,12 @@ go_deeper:
     url: https://en.wikipedia.org/wiki/WannaCry_ransomware_attack
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
 sources:
   - title: "Investigation: WannaCry cyber attack and the NHS"
     url: https://www.nao.org.uk/reports/investigation-wannacry-cyber-attack-and-the-nhs/
     type: report
     source: UK National Audit Office
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

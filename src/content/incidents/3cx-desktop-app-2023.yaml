@@ -190,12 +190,12 @@ go_deeper:
     url: https://en.wikipedia.org/wiki/3CX
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
 sources:
   - title: 3CX Software Supply Chain Compromise Initiated by a Prior Software Supply Chain Compromise
     url: https://cloud.google.com/blog/topics/threat-intelligence/3cx-software-supply-chain-compromise
     type: report
     source: Mandiant (Google Cloud)
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

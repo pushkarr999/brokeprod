@@ -199,6 +199,6 @@ sources:
     url: https://status.cloud.google.com/incidents/ow5i3PPK96RduMcb1SsW
     type: postmortem
     source: Google Cloud Service Health
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

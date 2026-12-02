@@ -189,12 +189,12 @@ go_deeper:
     url: https://en.wikipedia.org/wiki/Lapsus$
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
 sources:
   - title: Security update (September 2022)
     url: https://www.uber.com/newsroom/security-update/
     type: postmortem
     source: Uber Newsroom
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false
