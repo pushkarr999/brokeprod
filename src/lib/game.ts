@@ -39,6 +39,18 @@ export interface Progress {
   seenBadges: string[];
   /** hidden achievements unlocked by doing something (e.g. the Konami code) */
   secrets?: string[];
+  /** local dates (YYYY-MM-DD) on which the player earned any XP, sorted, for streaks */
+  days?: string[];
+  /** per local date: daily quiz answers and bonuses */
+  daily?: Record<string, DailyProgress>;
+}
+
+export interface DailyProgress {
+  /** daily quiz slot (0..n-1) -> answer */
+  quiz?: Record<string, { choice: number; correct: boolean }>;
+  quizDone?: true;
+  /** cleared the incident of the day on its day */
+  iotd?: true;
 }
 
 export const emptyProgress = (): Progress => ({ v: 1, xp: 0, incidents: {}, seenBadges: [] });
@@ -51,7 +63,112 @@ export const XP = {
   prediction: 5,
   quizCorrect: 10,
   interview: { got: 10, partly: 6, missed: 3 } as Record<Rating, number>,
+  dailyQuizCorrect: 10,
+  dailyQuizDone: 20,
+  incidentOfTheDay: 25,
 };
+
+// ---------- Days, streaks and the daily habit (spec section 7, Phase 5) ----------
+/** Local calendar date as YYYY-MM-DD, so "today" flips at the player's own midnight. */
+export function dayKey(d: Date = new Date()) {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** Whole days since 1970-01-01 for a YYYY-MM-DD key (timezone independent). */
+export function dayNumber(key: string) {
+  return Math.round(Date.parse(`${key}T00:00:00Z`) / 86400000);
+}
+
+export function addDays(key: string, n: number) {
+  return new Date((dayNumber(key) + n) * 86400000).toISOString().slice(0, 10);
+}
+
+/** Add a day to a sorted, unique list of day keys (about 11 bytes a day, so ten years is cheap). */
+export function withDay(days: string[] | undefined, key: string, keep = 3660) {
+  const set = new Set(days ?? []);
+  set.add(key);
+  return [...set].sort().slice(-keep);
+}
+
+/**
+ * Current streak = consecutive active days ending today, or ending yesterday if today
+ * has no activity yet (the streak is still alive until the day is over).
+ */
+export function streakInfo(days: string[] | undefined, today: string) {
+  const list = [...new Set(days ?? [])].sort();
+  const nums = list.map(dayNumber);
+  let best = 0;
+  let run = 0;
+  for (let i = 0; i < nums.length; i++) {
+    run = i > 0 && nums[i] === nums[i - 1] + 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+  }
+  const t = dayNumber(today);
+  const have = new Set(nums);
+  const activeToday = have.has(t);
+  let current = 0;
+  for (let d = activeToday ? t : t - 1; have.has(d); d--) current++;
+  return { current, best, activeToday, atRisk: !activeToday && current > 0, totalDays: list.length };
+}
+
+/** Small deterministic PRNG (mulberry32) seeded from a string. */
+export function seeded(seed: string) {
+  let h = 1779033703 ^ seed.length;
+  for (let i = 0; i < seed.length; i++) {
+    h = Math.imul(h ^ seed.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  let a = h >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffled<T>(items: T[], rand: () => number) {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/**
+ * Incident of the day: walk a fixed shuffle of the archive one incident per day,
+ * so nothing repeats until every incident has had its turn.
+ */
+export function incidentOfTheDay<T extends { id: string }>(index: T[], key: string): T | undefined {
+  if (!index.length) return undefined;
+  const order = shuffled([...index].sort((a, b) => a.id.localeCompare(b.id)), seeded('brokeprod:iotd'));
+  const n = order.length;
+  return order[((dayNumber(key) % n) + n) % n];
+}
+
+export interface QuizItem {
+  incident: string;
+  title: string;
+  type: IndexEntry['type'];
+  question: string;
+  options: string[];
+  answer: number;
+  explanation: string;
+}
+
+/** Daily quiz: `count` questions from different incidents, the same for everyone on a given day. */
+export function dailyQuestions(pool: QuizItem[][], key: string, count = 3): QuizItem[] {
+  const rand = seeded(`brokeprod:daily:${key}`);
+  return shuffled(pool.filter((qs) => qs.length > 0), rand)
+    .slice(0, count)
+    .map((qs) => qs[Math.floor(rand() * qs.length)]);
+}
+
+export function dailyQuizzesDone(progress: Progress) {
+  return Object.values(progress.daily ?? {}).filter((d) => d.quizDone).length;
+}
 
 /** Reading XP scales with severity: severity 1 -> 0.8x, 3 -> 1.2x, 5 -> 1.6x. */
 export function readXp(depth: Depth, severity: number) {
@@ -129,7 +246,7 @@ export interface Badge {
   id: string;
   name: string;
   how: string;
-  family: 'root' | 'era' | 'world' | 'skill' | 'secret';
+  family: 'root' | 'era' | 'world' | 'skill' | 'streak' | 'secret';
   /** hidden badges show as ??? until earned */
   hidden?: boolean;
   /** returns [have, goal] */
@@ -171,6 +288,10 @@ export const BADGES: Badge[] = [
   { id: 'quiz-whiz', name: 'Quiz Whiz', family: 'skill', how: 'Answer 25 quiz questions correctly.', measure: (p, i) => [stats(p, i).quizCorrect, 25] },
   { id: 'interview-ready', name: 'Interview Ready', family: 'skill', how: 'Rate 10 interview answers as "got it".', measure: (p, i) => [stats(p, i).interviewGot, 10] },
   { id: 'deep-diver', name: 'Deep Diver', family: 'skill', how: 'Finish 10 deep dives.', measure: (p, i) => [stats(p, i).deepReads, 10] },
+  { id: 'on-call-rotation', name: 'On-Call Rotation', family: 'streak', how: 'Keep a 3-day streak.', measure: (p) => [streakInfo(p.days, dayKey()).best, 3] },
+  { id: 'week-on-call', name: 'Week On Call', family: 'streak', how: 'Keep a 7-day streak.', measure: (p) => [streakInfo(p.days, dayKey()).best, 7] },
+  { id: 'pager-veteran', name: 'Pager Veteran', family: 'streak', how: 'Keep a 30-day streak.', measure: (p) => [streakInfo(p.days, dayKey()).best, 30] },
+  { id: 'daily-standup', name: 'Daily Standup', family: 'streak', how: 'Finish 10 daily quizzes.', measure: (p) => [dailyQuizzesDone(p), 10] },
   { id: 'chaos-monkey', name: 'Chaos Monkey', family: 'secret', hidden: true, how: 'Entered the Konami code. Netflix would be proud.', measure: secret('chaos-monkey') },
   { id: 'friday-deployer', name: 'Friday Deployer', family: 'secret', hidden: true, how: 'Cleared an incident on a Friday. Bold.', measure: secret('friday-deployer') },
   { id: 'night-shift', name: 'Night Shift', family: 'secret', hidden: true, how: 'Studied an incident between midnight and 5am. Go to bed.', measure: secret('night-shift') },

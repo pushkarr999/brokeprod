@@ -1,0 +1,235 @@
+---
+// Daily habit (spec section 7, Phase 5): streak, incident of the day, daily quiz.
+// Everything depends on the player's local date and saved progress, so it is filled in client-side.
+import Base from '../layouts/Base.astro';
+import { XP } from '../lib/game.ts';
+import { TYPE_META } from '../lib/taxonomy.ts';
+
+const typeMeta = JSON.stringify(Object.fromEntries(Object.entries(TYPE_META).map(([k, v]) => [k, { label: v.label, glyph: v.glyph }])));
+---
+<Base title="Daily" description="A new incident and a three-question quiz every day. Keep your on-call streak going.">
+  <h1 class="daily-h">Daily on-call</h1>
+  <p class="muted daily-lead">A new incident and three quiz questions every day, the same for everyone. Earn any XP in a day to keep your streak.</p>
+
+  <noscript><p class="window">The daily page needs JavaScript, because it is picked by your local date and your progress is stored in your browser.</p></noscript>
+
+  <div class="daily-grid" id="daily" hidden data-types={typeMeta}>
+    <section class="window streak-card" aria-labelledby="streak-h">
+      <h2 id="streak-h" class="kicker">Streak</h2>
+      <p class="streak-num"><span id="streak-n">0</span> <span class="streak-unit" id="streak-unit">days</span></p>
+      <p class="streak-status" id="streak-status"></p>
+      <ol class="week" id="week" aria-label="The last 7 days"></ol>
+      <p class="muted streak-best">Best: <span id="streak-best">0</span></p>
+    </section>
+
+    <section class="window iotd" aria-labelledby="iotd-h">
+      <h2 id="iotd-h" class="kicker">Incident of the day</h2>
+      <p class="iotd-type" id="iotd-type"></p>
+      <a class="iotd-link" id="iotd-link" href="/"></a>
+      <p class="iotd-meta muted" id="iotd-meta"></p>
+      <p class="iotd-bonus" id="iotd-bonus"></p>
+    </section>
+  </div>
+
+  <section class="window daily-quiz" id="dq" hidden aria-labelledby="dq-h">
+    <h2 id="dq-h" class="window-title">Daily quiz</h2>
+    <p class="muted" id="dq-intro">{XP.dailyQuizCorrect} XP per correct answer, plus {XP.dailyQuizDone} XP for finishing. New questions at midnight.</p>
+    <ol class="quiz" id="dq-list"></ol>
+    <p class="dq-done" id="dq-done" tabindex="-1" hidden></p>
+  </section>
+</Base>
+
+<script>
+  import { load, getIndex, daily, recordDailyQuiz } from '../scripts/progress.ts';
+  import { dayKey, addDays, streakInfo, incidentOfTheDay, dailyQuestions, isCleared, XP, type QuizItem } from '../lib/game.ts';
+  import { pick, QUIZ_RIGHT, QUIZ_WRONG } from '../lib/quips.ts';
+
+  const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
+  const types = JSON.parse($('#daily').dataset.types!) as Record<string, { label: string; glyph: string }>;
+  const today = dayKey();
+  let questions: QuizItem[] = [];
+
+  async function renderTop() {
+    const p = load();
+    const s = streakInfo(p.days, today);
+    $('#streak-n').textContent = String(s.current);
+    $('#streak-unit').textContent = s.current === 1 ? 'day' : 'days';
+    $('#streak-best').textContent = `${s.best} ${s.best === 1 ? 'day' : 'days'}`;
+    $('#streak-status').textContent = s.activeToday
+      ? 'Done for today. See you tomorrow.'
+      : s.current > 0
+        ? `Earn any XP today to keep your ${s.current}-day streak.`
+        : 'Earn any XP today to start a streak.';
+    $('#streak-status').classList.toggle('at-risk', s.atRisk);
+
+    const week = $('#week');
+    week.replaceChildren();
+    const have = new Set(p.days ?? []);
+    for (let i = 6; i >= 0; i--) {
+      const key = addDays(today, -i);
+      const li = document.createElement('li');
+      const on = have.has(key);
+      li.className = on ? 'on' : '';
+      if (key === today) li.classList.add('today');
+      const label = new Date(`${key}T12:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' });
+      li.textContent = label;
+      li.title = key;
+      li.setAttribute('aria-label', `${new Date(`${key}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long' })}${key === today ? ' (today)' : ''}: ${on ? 'active' : 'no activity'}`);
+      week.append(li);
+    }
+
+    const index = await getIndex();
+    const e = incidentOfTheDay(index, today);
+    if (e) {
+      const t = types[e.type];
+      $('#iotd-type').innerHTML = '';
+      const badge = document.createElement('span');
+      badge.className = `badge t-${e.type}`;
+      badge.textContent = `${t?.glyph ?? ''} ${t?.label ?? e.type}`;
+      $('#iotd-type').append(badge);
+      const link = $<HTMLAnchorElement>('#iotd-link');
+      link.href = `/incidents/${e.id}/`;
+      link.textContent = `▶ ${e.title}`;
+      $('#iotd-meta').textContent = `${e.date.slice(0, 4)} · ${e.difficulty} · ${e.quizCount} quiz questions`;
+      const done = !!p.daily?.[today]?.iotd;
+      const cleared = isCleared(p.incidents[e.id], e);
+      $('#iotd-bonus').textContent = done
+        ? `Cleared today. +${XP.incidentOfTheDay} XP bonus earned.`
+        : cleared
+          ? 'You cleared this one before. Read it again for a refresher.'
+          : `Clear it today (read any depth and answer its quiz) for a +${XP.incidentOfTheDay} XP bonus.`;
+      $('#iotd-bonus').classList.toggle('done', done);
+    }
+    $('#daily').hidden = false;
+  }
+
+  function renderQuiz() {
+    const list = $('#dq-list');
+    const saved = daily(today).quiz ?? {};
+    list.replaceChildren();
+    questions.forEach((q, slot) => {
+      const li = document.createElement('li');
+      li.className = 'is-interactive';
+      li.dataset.q = String(slot);
+      const from = document.createElement('p');
+      from.className = 'dq-from muted';
+      const a = document.createElement('a');
+      a.href = `/incidents/${q.incident}/`;
+      a.textContent = q.title;
+      from.append('From ', a);
+      const qp = document.createElement('p');
+      qp.className = 'q';
+      qp.id = `dq-${slot}`;
+      qp.textContent = q.question;
+      const ul = document.createElement('ul');
+      ul.className = 'options';
+      ul.setAttribute('aria-labelledby', qp.id);
+      const buttons = q.options.map((o) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'opt';
+        b.textContent = o;
+        const item = document.createElement('li');
+        item.append(b);
+        ul.append(item);
+        return b;
+      });
+      const fb = document.createElement('div');
+      fb.className = 'feedback';
+      fb.tabIndex = -1;
+      fb.hidden = true;
+      li.append(from, qp, ul, fb);
+      list.append(li);
+
+      const show = (choice: number) => {
+        const correct = choice === q.answer;
+        buttons.forEach((b, i) => {
+          b.disabled = true;
+          b.classList.toggle('is-correct', i === q.answer);
+          b.classList.toggle('is-wrong', i === choice && !correct);
+          b.setAttribute('aria-pressed', String(i === choice));
+        });
+        li.classList.add(correct ? 'answered-right' : 'answered-wrong');
+        const p = document.createElement('p');
+        const verdict = document.createElement('strong');
+        verdict.className = 'verdict';
+        verdict.textContent = correct ? pick(QUIZ_RIGHT) : pick(QUIZ_WRONG);
+        const ans = document.createElement('strong');
+        ans.textContent = q.options[q.answer];
+        p.append(verdict, ' The answer is ', ans, `. ${q.explanation}`);
+        fb.replaceChildren(p);
+        fb.hidden = false;
+      };
+      if (String(slot) in saved) show(saved[slot].choice);
+      buttons.forEach((b, i) =>
+        b.addEventListener('click', () => {
+          show(i);
+          recordDailyQuiz(slot, questions.length, i, i === q.answer);
+          renderDone(true);
+          if ($('#dq-done').hidden) fb.focus();
+        }),
+      );
+    });
+    renderDone(false);
+  }
+
+  function renderDone(focus: boolean) {
+    const d = daily(today);
+    const done = $('#dq-done');
+    if (!d.quizDone) { done.hidden = true; return; }
+    const right = Object.values(d.quiz ?? {}).filter((a) => a.correct).length;
+    done.textContent = `${right} of ${questions.length} correct today. ${right === questions.length ? 'Flawless on-call shift.' : 'Tap the incident names to review.'} New questions tomorrow.`;
+    const wasHidden = done.hidden;
+    done.hidden = false;
+    if (focus && wasHidden) done.focus();
+  }
+
+  async function init() {
+    await renderTop();
+    const pool = (await fetch('/data/quiz.json').then((r) => r.json()).catch(() => [])) as QuizItem[][];
+    questions = dailyQuestions(pool, today, 3);
+    if (questions.length) {
+      renderQuiz();
+      $('#dq').hidden = false;
+    }
+  }
+  init();
+  window.addEventListener('fl:progress', () => void renderTop());
+</script>
+
+<style is:global>
+  /* global (but page-namespaced) because the quiz and week strip are built in the browser */
+  .daily-h { margin-top: 8px; }
+  .daily-lead { font-size: var(--t-1); max-width: 60ch; }
+  #daily.daily-grid { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); margin: 24px 0; }
+  #daily[hidden] { display: none; }
+  #daily .kicker { margin: 0; font-family: var(--font-display); color: var(--gold); font-size: var(--t-0); font-weight: 600; }
+  #daily .streak-card { border-top: 8px solid var(--gold); }
+  #daily .streak-num { margin: 6px 0 4px; font-family: var(--font-display); }
+  #streak-n { font-size: var(--t-4); font-weight: 700; }
+  #daily .streak-unit { font-size: var(--t-2); color: var(--ink-soft); }
+  #daily .streak-status { margin: 0 0 12px; }
+  #daily .streak-status.at-risk { color: var(--gold); }
+  #week { list-style: none; padding: 0; margin: 0 0 10px; display: flex; gap: 6px; }
+  #week li {
+    width: 34px; height: 34px; display: grid; place-items: center;
+    font-family: var(--font-display); font-size: var(--t-0); color: var(--ink-faint);
+    border: 2px solid rgba(255,255,255,.2);
+  }
+  #week li.on { background: var(--gold); color: #10123a; border-color: var(--gold); }
+  #week li.today { outline: 2px dashed var(--ink-soft); outline-offset: 2px; }
+  #daily .streak-best { margin: 0; font-size: var(--t-0); }
+  #daily .iotd { border-top: 8px solid var(--c-outage); display: grid; gap: 6px; align-content: start; }
+  #daily .iotd p { margin: 0; }
+  #iotd-link { font-family: var(--font-display); font-size: var(--t-2); font-weight: 600; color: var(--ink); text-decoration: none; }
+  #iotd-link:hover { color: var(--gold); text-decoration: underline; }
+  #iotd-meta { font-size: var(--t-0); text-transform: capitalize; }
+  #iotd-bonus.done { color: var(--s-healthy); }
+  #dq { max-width: 860px; }
+  #dq-list { margin: 0; padding-left: 1.4em; max-width: var(--measure); }
+  #dq-list > li { margin-bottom: 26px; }
+  #dq-list > li::marker { font-family: var(--font-display); color: var(--gold); }
+  #dq-list .q { font-weight: 700; margin-bottom: 8px; }
+  #dq-list .dq-from { margin: 0 0 2px; font-size: var(--t-0); }
+  #dq-done { font-family: var(--font-display); color: var(--gold); margin: 12px 0 0; }
+</style>

@@ -19,6 +19,7 @@ npm run preview      # serve the production build (full-text search works here)
 npm run check        # astro check (types) + incident schema validation
 npm run check:links  # schema validation + every source/go-deeper URL must return HTTP 200
 npm run smoke        # desktop + mobile browser smoke test against a running preview
+npm run test:game    # unit tests for the pure game rules (streaks, daily picks)
 ```
 
 `npm run smoke` drives Chromium through `playwright-core`. It looks for a Playwright Chromium in `~/.cache/ms-playwright`, or set `CHROME_PATH`.
@@ -131,16 +132,35 @@ npm run pipeline:links             # monthly link check
 - **Email signup**: a box on the home page and a compact one on other pages. Addresses go to the Cloudflare D1 database `brokeprod-signups` through the Pages Function [functions/api/subscribe.ts](functions/api/subscribe.ts), with a honeypot, validation and de-duplication. Nothing is sent until about 1,000 signups. Check with `npm run signups:count` or `npm run signups:export` (needs `wrangler login`).
 - **Launch kit**: Show HN, Reddit, dev.to and LinkedIn drafts, plus a pre-launch checklist, in [docs/launch-kit.md](docs/launch-kit.md).
 
+## What's built (Phase 5, part 1): streaks and daily habit
+
+- **Streaks:** a day counts when you earn any XP. Your streak is the number of days in a row, using your local date. It stays alive until the end of a day you missed, so "yesterday" still counts until midnight. The header shows `▲n` (dimmed when today isn't done yet), and a pop-up appears when the first XP of a day extends it.
+- **Daily page** (`/daily/`):
+  - **Streak card:** your streak, the last 7 days, and your best run.
+  - **Incident of the day:** clear it on the day for **+25 XP**. The pick walks a fixed shuffle of the archive, so nothing repeats until every incident has had a turn.
+  - **Daily quiz:** 3 questions from 3 different incidents. You get 10 XP per correct answer and 20 XP for finishing.
+  - Everyone gets the same picks on the same date. They are chosen in the browser from `/data/quiz.json`, so the static site rolls over at midnight without a rebuild.
+- **Home:** a "Today's on-call shift" card with the incident of the day, your streak and the daily quiz button.
+- **Profile:** current and best streak, days active, daily quizzes finished, and a 12-week activity calendar.
+- **Four streak badges:** On-Call Rotation (3 days), Week On Call (7), Pager Veteran (30) and Daily Standup (10 daily quizzes).
+
+The rules are pure functions in [src/lib/game.ts](src/lib/game.ts), tested in [scripts/test/game.test.ts](scripts/test/game.test.ts). Progress gains two optional fields, `days` and `daily`. Saved progress from earlier versions keeps working unchanged.
+
+**Still open in Phase 5:**
+
+- Accounts and sync across devices. This needs owner decisions: a provider (Supabase as in the spec, or Cloudflare D1, which the signup box already uses) and a login method (email magic link needs an email-sending key; GitHub login needs an OAuth app).
+- Newsletter sending. This waits for about 1,000 signups.
+
 ## Project layout
 
 ```
 src/content/incidents/   incident YAML files
 src/lib/                 schema, taxonomy, data helpers
-src/pages/               index, explore, interview, profile, drafts, incidents/[id], og/[id].png, 404
+src/pages/               index, explore, daily, interview, profile, drafts, incidents/[id], og/[id].png, data/*.json, 404
 src/components/          cards, badges, severity meter, logo
 src/scripts/             client code: progress store, incident page, replay player, pixel icons
 src/styles/              global.css (tokens + RPG windows), game.css (quiz, player, game UI)
-scripts/                 validate-incidents.mjs, smoke.mjs
+scripts/                 validate-incidents.mjs, smoke.mjs; test/ (game rule unit tests)
 scripts/pipeline/        candidates, source, finish, decide, summarize, collect, backfill queue, link check, lib/, tests
 pipeline/                state.json (watch queue), backfill queue + progress; work/ (local, ignored)
 .claude/commands/        write-incidents.md: the writer's instructions (weekly run and /write-incidents)

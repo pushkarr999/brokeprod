@@ -186,6 +186,45 @@ for (const [name, viewport] of Object.entries(viewports)) {
   await page.goto(`${base}/drafts/`);
   check((await page.locator('meta[name="robots"]').getAttribute('content'))?.includes('noindex') && (await page.locator('.sd-item').count()) === incidents.length, `[${name}] social drafts page lists every incident and is noindex`);
   await noHScroll('drafts');
+
+  // ---------- Phase 5: streaks and daily habit ----------
+  await page.evaluate(() => { try { localStorage.clear(); } catch {} });
+  await page.goto(`${base}/daily/`);
+  await page.waitForSelector('#dq:not([hidden])', { timeout: 5000 }).catch(() => {});
+  check(await page.locator('#iotd-link').isVisible() && (await page.locator('#iotd-link').getAttribute('href'))?.startsWith('/incidents/'), `[${name}] daily page shows the incident of the day`);
+  check((await page.locator('#week li').count()) === 7, `[${name}] daily page shows the last 7 days`);
+  const dq = page.locator('#dq-list > li');
+  const dqn = await dq.count();
+  check(dqn === 3, `[${name}] daily quiz has 3 questions (${dqn})`);
+  const firstQ = await dq.first().locator('.q').textContent();
+  await page.reload();
+  await page.waitForSelector('#dq:not([hidden])');
+  check((await dq.first().locator('.q').textContent()) === firstQ, `[${name}] daily quiz questions are stable across reloads`);
+  for (let k = 0; k < dqn; k++) await dq.nth(k).locator('.opt').first().click();
+  check(await page.locator('#dq-done').isVisible(), `[${name}] finishing the daily quiz shows a summary`);
+  const daily = await page.evaluate(() => JSON.parse(localStorage.getItem('brokeprod:progress:v1') || '{}'));
+  check(daily.xp >= 20 && daily.days?.length === 1, `[${name}] daily quiz awards XP and marks today active (${daily.xp} XP)`);
+  check((await page.locator('#streak-n').textContent()) === '1', `[${name}] streak shows 1 day`);
+  check(await page.locator('.hud-streak').isVisible(), `[${name}] HUD shows the streak`);
+  await page.reload();
+  await page.waitForSelector('#dq:not([hidden])');
+  check(await page.locator('#dq-list .opt:disabled').count() >= dqn && await page.locator('#dq-done').isVisible(), `[${name}] daily quiz answers persist`);
+  await noHScroll('daily');
+  // a 2-day streak built from yesterday's activity
+  await page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem('brokeprod:progress:v1'));
+    const d = new Date(); d.setDate(d.getDate() - 1);
+    const y = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    p.days = [y, ...p.days];
+    localStorage.setItem('brokeprod:progress:v1', JSON.stringify(p));
+  });
+  await page.goto(`${base}/`);
+  await page.waitForTimeout(300);
+  check(await page.locator('#today').isVisible() && /2-day streak/.test(await page.locator('#today-meta').textContent()), `[${name}] home shows today's shift with the streak`);
+  await page.goto(`${base}/profile/`);
+  await page.waitForTimeout(300);
+  check((await page.locator('#s-streak').textContent()) === '2 days' && (await page.locator('#cal .on').count()) === 2, `[${name}] profile shows streak and activity calendar`);
+  await noHScroll('profile with streak');
   await page.evaluate(() => { try { localStorage.clear(); } catch {} });
 
   check(errors.length === 0, `[${name}] no JavaScript errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);

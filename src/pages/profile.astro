@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import { BADGES, LEVELS } from '../lib/game.ts';
 import { TYPE_META, INCIDENT_TYPES } from '../lib/taxonomy.ts';
 
-const familyLabel = { root: 'Root cause', era: 'Era', world: 'World', skill: 'Skill', secret: 'Hidden' } as const;
+const familyLabel = { root: 'Root cause', era: 'Era', world: 'World', skill: 'Skill', streak: 'Streak', secret: 'Hidden' } as const;
 const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 ---
 <Base title="Your profile" description="Your level, XP, badges and progress through every incident world. Saved in this browser.">
@@ -32,6 +32,20 @@ const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').s
       <div class="window"><dt>Replays finished</dt><dd id="s-replay">0</dd></div>
       <div class="window"><dt>Deep dives read</dt><dd id="s-deep">0</dd></div>
     </dl>
+  </section>
+
+  <section class="section" aria-labelledby="streak-h">
+    <div class="section-head"><h2 id="streak-h">Streak</h2><a href="/daily/">Today's daily</a></div>
+    <dl class="stats">
+      <div class="window"><dt>Current streak</dt><dd id="s-streak">0</dd></div>
+      <div class="window"><dt>Best streak</dt><dd id="s-best">0</dd></div>
+      <div class="window"><dt>Days active</dt><dd id="s-days">0</dd></div>
+      <div class="window"><dt>Daily quizzes</dt><dd id="s-dq">0</dd></div>
+    </dl>
+    <div class="window cal-win">
+      <p class="cal-title">Last 12 weeks</p>
+      <div class="cal" id="cal" role="img" aria-label="Activity for the last 12 weeks"></div>
+    </div>
   </section>
 
   <section class="section" aria-labelledby="worlds-h">
@@ -75,7 +89,7 @@ const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').s
 
 <script>
   import { load, getIndex, reset } from '../scripts/progress.ts';
-  import { BADGES, levelFor, stats, isCleared, isStarted } from '../lib/game.ts';
+  import { BADGES, levelFor, stats, isCleared, isStarted, dayKey, addDays, dayNumber, streakInfo, dailyQuizzesDone } from '../lib/game.ts';
 
   const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
@@ -101,6 +115,31 @@ const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').s
     $('#s-int').textContent = String(st.interviewRated);
     $('#s-replay').textContent = String(st.replaysDone);
     $('#s-deep').textContent = String(st.deepReads);
+
+    const today = dayKey();
+    const sk = streakInfo(p.days, today);
+    const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+    $('#s-streak').textContent = days(sk.current);
+    $('#s-best').textContent = days(sk.best);
+    $('#s-days').textContent = String(sk.totalDays);
+    $('#s-dq').textContent = String(dailyQuizzesDone(p));
+    // 12-week calendar: columns are weeks (Monday first), the last column ends with today.
+    const cal = $('#cal');
+    cal.replaceChildren();
+    const active = new Set(p.days ?? []);
+    const weekday = (dayNumber(today) + 3) % 7; // 0 = Monday (1970-01-01 was a Thursday)
+    const start = addDays(today, -(7 * 11 + weekday));
+    let count = 0;
+    for (let i = 0; i <= 7 * 11 + weekday; i++) {
+      const key = addDays(start, i);
+      const cell = document.createElement('span');
+      cell.className = active.has(key) ? 'on' : '';
+      if (active.has(key)) count++;
+      if (key === today) cell.classList.add('today');
+      cell.title = key;
+      cal.append(cell);
+    }
+    cal.setAttribute('aria-label', `Active on ${count} of the last ${7 * 11 + weekday + 1} days`);
 
     document.querySelectorAll<HTMLElement>('.wbar').forEach((w) => {
       const pool = index.filter((e) => e.type === w.dataset.type);
@@ -197,6 +236,7 @@ const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').s
   .fam-era { --medal: var(--c-outage); }
   .fam-world { --medal: var(--c-supply); }
   .fam-skill { --medal: var(--gold); }
+  .fam-streak { --medal: var(--c-attack); }
   .fam-secret { --medal: var(--s-compromised); }
   .badge-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .badge-body p { margin: 0; }
@@ -206,6 +246,12 @@ const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').s
   .badge-fam { color: var(--ink-faint); }
   .award.earned .badge-num { color: var(--s-healthy); }
 
+  .cal-win { margin-top: 16px; padding: 14px 16px; width: fit-content; max-width: 100%; }
+  .cal-title { margin: 0 0 8px; font-family: var(--font-display); font-size: var(--t-0); color: var(--ink-soft); }
+  .cal { display: grid; grid-template-rows: repeat(7, 14px); grid-auto-flow: column; grid-auto-columns: 14px; gap: 4px; }
+  .cal :global(span) { background: rgba(255,255,255,.1); }
+  .cal :global(span.on) { background: var(--gold); }
+  .cal :global(span.today) { outline: 2px solid var(--ink-soft); outline-offset: 1px; }
   .inprog { padding-left: 1.2em; }
   .inprog li { margin-bottom: 6px; }
   .danger { margin-top: 48px; }

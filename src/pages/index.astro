@@ -53,6 +53,13 @@ const daysSince = latestDate ? Math.max(0, Math.floor((Date.now() - Date.parse(`
     <p class="continue-meta muted"></p>
   </section>
 
+  <section class="window today" id="today" hidden aria-labelledby="today-h">
+    <h2 id="today-h" class="today-kicker">Today's on-call shift</h2>
+    <a class="today-link" id="today-iotd" href="/daily/"></a>
+    <p class="today-meta" id="today-meta"></p>
+    <a class="btn today-btn" href="/daily/" id="today-btn">Daily quiz</a>
+  </section>
+
   <section class="overworld" aria-labelledby="map-h">
     <h2 id="map-h" class="visually-hidden">World map</h2>
     <div class="worlds">
@@ -110,7 +117,7 @@ const daysSince = latestDate ? Math.max(0, Math.floor((Date.now() - Date.parse(`
 
 <script>
   import { load, getIndex } from '../scripts/progress.ts';
-  import { isCleared, isStarted } from '../lib/game.ts';
+  import { isCleared, isStarted, dayKey, streakInfo, incidentOfTheDay, XP } from '../lib/game.ts';
 
   // The page is static, so recount the days in the browser.
   const sign = document.querySelector<HTMLElement>('.days-sign');
@@ -169,8 +176,30 @@ const daysSince = latestDate ? Math.max(0, Math.floor((Date.now() - Date.parse(`
     box.querySelector('.continue-meta')!.textContent = `${cleared} of ${index.length} incidents cleared, ${p.xp} XP`;
     box.hidden = false;
   }
+  async function renderToday() {
+    const index = await getIndex();
+    const today = dayKey();
+    const e = incidentOfTheDay(index, today);
+    if (!e) return;
+    const p = load();
+    const box = document.getElementById('today')!;
+    const link = box.querySelector<HTMLAnchorElement>('#today-iotd')!;
+    link.href = `/incidents/${e.id}/`;
+    link.textContent = `▶ Incident of the day: ${e.title}`;
+    const d = p.daily?.[today] ?? {};
+    const s = streakInfo(p.days, today);
+    const parts = [
+      d.iotd ? `Cleared today (+${XP.incidentOfTheDay} XP)` : `Clear it today for +${XP.incidentOfTheDay} XP`,
+      s.current ? `${s.current}-day streak${s.atRisk ? ', earn XP today to keep it' : ''}` : 'Earn XP today to start a streak',
+    ];
+    box.querySelector('#today-meta')!.textContent = parts.join(' · ');
+    box.querySelector('#today-btn')!.textContent = d.quizDone ? 'Daily quiz done ✓' : 'Take the daily quiz';
+    box.hidden = false;
+  }
+
   render();
-  window.addEventListener('fl:progress', render);
+  renderToday();
+  window.addEventListener('fl:progress', () => { render(); renderToday(); });
 </script>
 
 <style>
@@ -179,6 +208,12 @@ const daysSince = latestDate ? Math.max(0, Math.floor((Date.now() - Date.parse(`
   .continue-link { font-family: var(--font-display); font-size: var(--t-2); font-weight: 600; color: var(--ink); text-decoration: none; }
   .continue-link:hover { color: var(--gold); text-decoration: underline; }
   .continue-meta { margin: 0; font-size: var(--t-0); }
+  .today { margin: 0 0 32px; max-width: 760px; display: grid; gap: 6px; border-left: 8px solid var(--c-outage); }
+  .today-kicker { margin: 0; font-family: var(--font-display); color: var(--c-outage); font-size: var(--t-0); font-weight: 600; }
+  .today-link { font-family: var(--font-display); font-size: var(--t-2); font-weight: 600; color: var(--ink); text-decoration: none; }
+  .today-link:hover { color: var(--gold); text-decoration: underline; }
+  .today-meta { margin: 0; font-size: var(--t-0); color: var(--ink-soft); }
+  .today-btn { justify-self: start; margin-top: 6px; }
   .hero { padding: 40px 0 36px; max-width: 760px; }
   .hero h1 { font-size: clamp(2.2rem, 7vw, 4.2rem); line-height: 1.02; margin-bottom: 18px; text-shadow: 4px 4px 0 var(--win-edge); }
   .hero-sub { font-size: var(--t-2); line-height: 1.45; color: var(--ink-soft); max-width: 40ch; }

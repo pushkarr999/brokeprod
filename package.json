@@ -11,6 +11,7 @@
     "check:links": "node scripts/validate-incidents.mjs --links",
     "smoke": "node scripts/smoke.mjs",
     "astro": "astro",
+    "test:game": "node --test \"scripts/test/*.test.ts\"",
     "test:pipeline": "node --test \"scripts/pipeline/test/*.test.ts\"",
     "pipeline:collect": "node scripts/pipeline/collect.ts",
     "pipeline:links": "node scripts/pipeline/links-check.ts",

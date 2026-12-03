@@ -19,6 +19,8 @@ jobs:
       - run: npm ci
       - name: Types + incident schema
         run: npm run check
+      - name: Game rule tests
+        run: npm run test:game
       - name: Pipeline tests
         run: npm run test:pipeline
       - name: Build site + search index

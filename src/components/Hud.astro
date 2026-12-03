@@ -5,11 +5,12 @@
   <span class="hud-level"></span>
   <span class="hud-bar" aria-hidden="true"><span class="hud-fill"></span></span>
   <span class="hud-xp"></span>
+  <span class="hud-streak" hidden></span>
 </a>
 
 <script>
   import { load } from '../scripts/progress.ts';
-  import { levelFor } from '../lib/game.ts';
+  import { levelFor, streakInfo, dayKey } from '../lib/game.ts';
   const hud = document.querySelector<HTMLAnchorElement>('.hud')!;
   function render() {
     const p = load();
@@ -17,7 +18,14 @@
     hud.querySelector('.hud-level')!.textContent = `Lv ${lv.number} ${lv.name}`;
     hud.querySelector('.hud-xp')!.textContent = `${p.xp} XP`;
     (hud.querySelector('.hud-fill') as HTMLElement).style.width = `${Math.round(lv.fraction * 100)}%`;
-    hud.setAttribute('aria-label', `Level ${lv.number}, ${lv.name}, ${p.xp} XP${lv.next ? `, ${lv.toNext} XP to ${lv.next}` : ''}. View profile.`);
+    const st = streakInfo(p.days, dayKey());
+    const streakEl = hud.querySelector<HTMLElement>('.hud-streak')!;
+    streakEl.hidden = st.current === 0;
+    streakEl.textContent = `▲${st.current}`;
+    streakEl.classList.toggle('at-risk', st.atRisk);
+    streakEl.title = st.atRisk ? `${st.current}-day streak: earn XP today to keep it` : `${st.current}-day streak`;
+    const streakText = st.current ? `, ${st.current}-day streak${st.atRisk ? ' (earn XP today to keep it)' : ''}` : '';
+    hud.setAttribute('aria-label', `Level ${lv.number}, ${lv.name}, ${p.xp} XP${lv.next ? `, ${lv.toNext} XP to ${lv.next}` : ''}${streakText}. View profile.`);
     hud.hidden = false;
   }
   render();
@@ -37,5 +45,7 @@
   .hud-fill { display: block; height: 100%; background: var(--gold); width: 0; transition: width .4s; }
   @media (prefers-reduced-motion: reduce) { .hud-fill { transition: none; } }
   .hud-xp { color: var(--ink-soft); }
+  .hud-streak { color: var(--gold); font-weight: 700; }
+  .hud-streak.at-risk { color: var(--ink-faint); }
   @media (max-width: 520px) { .hud-xp { display: none; } .hud-bar { width: 48px; } }
 </style>
