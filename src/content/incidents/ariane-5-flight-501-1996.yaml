@@ -200,11 +200,11 @@ sources:
     url: https://esamultimedia.esa.int/docs/esa-x-1819eng.pdf
     type: postmortem
     source: European Space Agency
-    checked: 2026-11-24
+    checked: 2026-12-02
   - title: Ariane flight V88
     url: https://en.wikipedia.org/wiki/Ariane_flight_V88
     type: article
     source: Wikipedia
-    checked: 2026-11-24
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

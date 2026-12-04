@@ -196,11 +196,11 @@ sources:
     url: https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-325a
     type: advisory
     source: CISA, FBI, MS-ISAC, ASD's ACSC
-    checked: 2026-11-25
+    checked: 2026-12-02
   - title: CVE-2023-4966 Detail
     url: https://nvd.nist.gov/vuln/detail/cve-2023-4966
     type: advisory
     source: NIST National Vulnerability Database
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

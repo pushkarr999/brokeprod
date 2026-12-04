@@ -192,12 +192,12 @@ go_deeper:
     url: https://blog.cloudflare.com/cloudflares-view-of-the-rogers-communications-outage-in-canada/
     type: article
     source: Cloudflare Blog
-    checked: 2026-11-25
+    checked: 2026-12-02
 sources:
   - title: 2022 Rogers Communications outage
     url: https://en.wikipedia.org/wiki/2022_Rogers_Communications_outage
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

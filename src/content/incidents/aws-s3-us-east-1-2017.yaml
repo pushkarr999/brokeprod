@@ -206,6 +206,6 @@ sources:
     url: https://aws.amazon.com/message/41926/
     type: postmortem
     source: Amazon Web Services
-    checked: 2026-11-24
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

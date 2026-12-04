@@ -203,17 +203,17 @@ go_deeper:
     url: https://blog.cloudflare.com/october-2021-facebook-outage/
     type: article
     source: Cloudflare Blog
-    checked: 2026-11-25
+    checked: 2026-12-02
 sources:
   - title: More details about the October 4 outage
     url: https://engineering.fb.com/2021/10/05/networking-traffic/outage-details/
     type: postmortem
     source: Engineering at Meta
-    checked: 2026-11-25
+    checked: 2026-12-02
   - title: 2021 Facebook outage
     url: https://en.wikipedia.org/wiki/2021_Facebook_outage
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

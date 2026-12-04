@@ -192,12 +192,12 @@ go_deeper:
     url: https://en.wikipedia.org/wiki/2023_MOVEit_data_breach
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
 sources:
   - title: "#StopRansomware: CL0P Ransomware Gang Exploits CVE-2023-34362 MOVEit Vulnerability (AA23-158A)"
     url: https://www.cisa.gov/news-events/cybersecurity-advisories/aa23-158a
     type: advisory
     source: CISA and FBI
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

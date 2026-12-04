@@ -188,17 +188,17 @@ go_deeper:
     url: https://en.wikipedia.org/wiki/Capital_One
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
 sources:
   - title: 2019 Capital One Cyber Incident — What Happened
     url: https://www.capitalone.com/digital/facts2019/
     type: report
     source: Capital One
-    checked: 2026-11-25
+    checked: 2026-12-02
   - title: What We Can Learn from the Capital One Hack
     url: https://krebsonsecurity.com/2019/08/what-we-can-learn-from-the-capital-one-hack/
     type: article
     source: KrebsOnSecurity
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

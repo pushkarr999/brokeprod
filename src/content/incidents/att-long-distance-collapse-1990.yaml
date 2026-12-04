@@ -207,22 +207,22 @@ go_deeper:
     url: https://catless.ncl.ac.uk/Risks/9/61
     type: article
     source: RISKS Digest
-    checked: 2026-11-24
+    checked: 2026-12-02
   - title: RISKS Digest 9.69 — the C "break" bug report
     url: https://catless.ncl.ac.uk/Risks/9/69
     type: article
     source: RISKS Digest
-    checked: 2026-11-24
+    checked: 2026-12-02
 sources:
   - title: "AT&T Crash Statement: The Official Report (RISKS Digest 9.63)"
     url: https://catless.ncl.ac.uk/Risks/9/63
     type: postmortem
     source: RISKS Digest (reprint of AT&T technical statement)
-    checked: 2026-11-24
+    checked: 2026-12-02
   - title: Cause of AT&T network failure (RISKS Digest 9.62, quoting Telephony)
     url: https://catless.ncl.ac.uk/Risks/9/62
     type: article
     source: RISKS Digest
-    checked: 2026-11-24
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

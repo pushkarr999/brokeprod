@@ -186,12 +186,12 @@ go_deeper:
     url: https://en.wikipedia.org/wiki/Npm_left-pad_incident
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
 sources:
   - title: kik, left-pad, and npm
     url: https://blog.npmjs.org/post/141577284765/kik-left-pad-and-npm
     type: postmortem
     source: npm Blog
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

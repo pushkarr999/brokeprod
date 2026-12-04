@@ -197,17 +197,17 @@ go_deeper:
     url: https://en.wikipedia.org/wiki/Knight_Capital_Group
     type: article
     source: Wikipedia
-    checked: 2026-11-24
+    checked: 2026-12-02
 sources:
   - title: In the Matter of Knight Capital Americas LLC (SEC Order, Release No. 70694)
     url: https://www.sec.gov/files/litigation/admin/2013/34-70694.pdf
     type: report
     source: U.S. Securities and Exchange Commission
-    checked: 2026-11-24
+    checked: 2026-12-02
   - title: SEC Charges Knight Capital With Violations of Market Access Rule
     url: https://www.sec.gov/newsroom/press-releases/2013-222
     type: article
     source: U.S. Securities and Exchange Commission
-    checked: 2026-11-24
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

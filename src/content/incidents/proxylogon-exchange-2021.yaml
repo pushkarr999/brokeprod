@@ -200,17 +200,17 @@ go_deeper:
     url: https://en.wikipedia.org/wiki/2021_Microsoft_Exchange_Server_data_breach
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
 sources:
   - title: HAFNIUM targeting Exchange Servers with 0-day exploits
     url: https://www.microsoft.com/en-us/security/blog/2021/03/02/hafnium-targeting-exchange-servers/
     type: advisory
     source: Microsoft Security Blog
-    checked: 2026-11-25
+    checked: 2026-12-02
   - title: CVE-2021-26855 Detail
     url: https://nvd.nist.gov/vuln/detail/cve-2021-26855
     type: advisory
     source: NIST National Vulnerability Database
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

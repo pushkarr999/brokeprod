@@ -192,17 +192,17 @@ go_deeper:
     url: https://en.wikipedia.org/wiki/Dan_Kaminsky
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
 sources:
   - title: "VU#800113 — Multiple DNS implementations vulnerable to cache poisoning"
     url: https://www.kb.cert.org/vuls/id/800113
     type: advisory
     source: CERT/CC
-    checked: 2026-11-25
+    checked: 2026-12-02
   - title: CVE-2008-1447 Detail
     url: https://nvd.nist.gov/vuln/detail/cve-2008-1447
     type: advisory
     source: NIST National Vulnerability Database
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

@@ -214,6 +214,6 @@ sources:
     url: https://status.cloud.google.com/incident/cloud-networking/19009
     type: postmortem
     source: Google Cloud Status Dashboard
-    checked: 2026-11-24
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

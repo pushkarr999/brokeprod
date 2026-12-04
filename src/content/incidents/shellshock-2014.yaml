@@ -190,11 +190,11 @@ sources:
     url: https://en.wikipedia.org/wiki/Shellshock_(software_bug)
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
   - title: CVE-2014-6271 Detail
     url: https://nvd.nist.gov/vuln/detail/cve-2014-6271
     type: advisory
     source: NIST National Vulnerability Database
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

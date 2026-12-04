@@ -204,6 +204,6 @@ sources:
     url: https://www.atlassian.com/blog/how-we-build/post-incident-review-april-2022-outage
     type: postmortem
     source: Atlassian
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

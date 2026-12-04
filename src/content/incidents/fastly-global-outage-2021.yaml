@@ -201,12 +201,12 @@ go_deeper:
     url: https://en.wikipedia.org/wiki/Fastly
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
 sources:
   - title: Summary of June 8 outage
     url: https://www.fastly.com/blog/summary-of-june-8-outage
     type: postmortem
     source: Fastly
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

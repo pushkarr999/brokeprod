@@ -193,12 +193,12 @@ go_deeper:
     url: https://github.blog/security/supply-chain-security/our-plan-for-a-more-secure-npm-supply-chain/
     type: postmortem
     source: The GitHub Blog
-    checked: 2026-11-25
+    checked: 2026-12-02
 sources:
   - title: Widespread Supply Chain Compromise Impacting npm Ecosystem
     url: https://www.cisa.gov/news-events/alerts/2025/09/23/widespread-supply-chain-compromise-impacting-npm-ecosystem
     type: advisory
     source: CISA
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

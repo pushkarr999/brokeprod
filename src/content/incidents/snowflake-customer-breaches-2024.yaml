@@ -188,12 +188,12 @@ go_deeper:
     url: https://en.wikipedia.org/wiki/Snowflake_data_breach
     type: article
     source: Wikipedia
-    checked: 2026-11-25
+    checked: 2026-12-02
 sources:
   - title: UNC5537 Targets Snowflake Customer Instances for Data Theft and Extortion
     url: https://cloud.google.com/blog/topics/threat-intelligence/unc5537-snowflake-data-theft-extortion
     type: report
     source: Mandiant (Google Cloud)
-    checked: 2026-11-25
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false

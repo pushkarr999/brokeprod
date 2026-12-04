@@ -212,6 +212,6 @@ sources:
     url: https://github.blog/news-insights/company-news/oct21-post-incident-analysis/
     type: postmortem
     source: The GitHub Blog
-    checked: 2026-11-24
+    checked: 2026-12-02
 status: published
 reviewed_by_owner: false
