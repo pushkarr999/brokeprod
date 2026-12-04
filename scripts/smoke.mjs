@@ -28,6 +28,9 @@ const incidents = readdirSync('src/content/incidents').filter((f) => f.endsWith(
 
 for (const [name, viewport] of Object.entries(viewports)) {
   const page = await browser.newPage({ viewport });
+  // `astro preview` has no Pages Functions: answer like production does before GitHub sign-in is set up
+  let signInConfigured = false;
+  await page.route('**/api/account', (r) => r.fulfill({ json: { configured: signInConfigured, user: null } }));
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -225,6 +228,13 @@ for (const [name, viewport] of Object.entries(viewports)) {
   await page.waitForTimeout(300);
   check((await page.locator('#s-streak').textContent()) === '2 days' && (await page.locator('#cal .on').count()) === 2, `[${name}] profile shows streak and activity calendar`);
   await noHScroll('profile with streak');
+  check(await page.locator('#account').isHidden(), `[${name}] profile hides the account box when sign-in isn't set up`);
+  signInConfigured = true;
+  await page.reload();
+  await page.waitForTimeout(300);
+  check(await page.locator('#acct-login').isVisible() && (await page.locator('#acct-login').getAttribute('href')) === '/api/auth/github/login?return=/profile/', `[${name}] profile offers "Sign in with GitHub" when it is set up`);
+  await noHScroll('profile with account box');
+  signInConfigured = false;
   await page.evaluate(() => { try { localStorage.clear(); } catch {} });
 
   check(errors.length === 0, `[${name}] no JavaScript errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);

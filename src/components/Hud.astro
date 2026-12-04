@@ -10,6 +10,7 @@
 
 <script>
   import { load } from '../scripts/progress.ts';
+  import { startSync } from '../scripts/sync.ts';
   import { levelFor, streakInfo, dayKey } from '../lib/game.ts';
   const hud = document.querySelector<HTMLAnchorElement>('.hud')!;
   function render() {
@@ -29,6 +30,7 @@
     hud.hidden = false;
   }
   render();
+  startSync();
   window.addEventListener('fl:progress', render);
   window.addEventListener('storage', render);
 </script>

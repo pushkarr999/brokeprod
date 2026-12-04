@@ -8,7 +8,27 @@ const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').s
 ---
 <Base title="Your profile" description="Your level, XP, badges and progress through every incident world. Saved in this browser.">
   <h1 class="profile-h">Your profile</h1>
-  <p class="muted lead">Progress is saved in this browser only. Accounts that sync across devices come later.</p>
+  <p class="muted lead" id="lead">Progress is saved in this browser. Sign in with GitHub to sync it across devices.</p>
+
+  <section class="window account" id="account" hidden aria-labelledby="account-h" aria-live="polite">
+    <h2 id="account-h" class="kicker">Account</h2>
+    <div class="acct-out" id="acct-out" hidden>
+      <p class="acct-text">Sign in to keep your XP, badges and streak on every device. We only see your public GitHub username and avatar.</p>
+      <a class="btn" id="acct-login" href="/api/auth/github/login?return=/profile/">Sign in with GitHub</a>
+    </div>
+    <div class="acct-in" id="acct-in" hidden>
+      <img class="acct-avatar" id="acct-avatar" alt="" width="48" height="48" referrerpolicy="no-referrer" />
+      <div class="acct-who">
+        <p class="acct-name">Signed in as <strong id="acct-login-name"></strong></p>
+        <p class="acct-sync muted" id="acct-sync"></p>
+      </div>
+      <div class="acct-actions">
+        <button type="button" class="link-btn" id="acct-signout">Sign out</button>
+        <button type="button" class="link-btn danger-link" id="acct-delete">Delete account</button>
+      </div>
+    </div>
+    <p class="acct-msg" id="acct-msg" hidden></p>
+  </section>
 
   <noscript><p class="window">Your profile needs JavaScript, because progress is stored in your browser.</p></noscript>
 
@@ -89,6 +109,7 @@ const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').s
 
 <script>
   import { load, getIndex, reset } from '../scripts/progress.ts';
+  import { account, fetchAccount, signOut, deleteAccount, syncState, startSync, accountStatus } from '../scripts/sync.ts';
   import { BADGES, levelFor, stats, isCleared, isStarted, dayKey, addDays, dayNumber, streakInfo, dailyQuizzesDone } from '../lib/game.ts';
 
   const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
@@ -186,7 +207,61 @@ const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').s
   }
 
   $('#reset').addEventListener('click', () => {
-    if (confirm('Reset all XP, badges and progress saved in this browser? This cannot be undone.')) reset();
+    const where = account() ? 'in this browser and in your account' : 'in this browser';
+    if (confirm(`Reset all XP, badges and progress saved ${where}? This cannot be undone.`)) reset();
+  });
+
+  // ---------- Account ----------
+  const SYNC_TEXT = { off: '', syncing: 'Syncing…', synced: 'Progress synced.', offline: "Couldn't reach the server. Changes are saved here and will sync later." } as const;
+  let available = false;
+  function renderAccount() {
+    const a = account();
+    $('#account').hidden = !available && !a;
+    $('#acct-out').hidden = !!a;
+    $('#acct-in').hidden = !a;
+    if (a) {
+      $('#acct-login-name').textContent = `@${a.login}`;
+      const img = $<HTMLImageElement>('#acct-avatar');
+      img.hidden = !a.avatar_url;
+      if (a.avatar_url && img.getAttribute('src') !== a.avatar_url) img.src = a.avatar_url;
+      $('#acct-sync').textContent = SYNC_TEXT[syncState()];
+      $('#lead').textContent = 'Progress is saved in this browser and synced to your account.';
+    } else {
+      $('#lead').textContent = available
+        ? 'Progress is saved in this browser. Sign in with GitHub to sync it across devices.'
+        : 'Progress is saved in this browser only.';
+    }
+  }
+  function message(text: string) {
+    const m = $('#acct-msg');
+    m.textContent = text;
+    m.hidden = !text;
+  }
+  startSync();
+  const status = accountStatus();
+  if (status === 'error') message("GitHub sign-in didn't complete. Please try again.");
+  if (status === 'unavailable') message("GitHub sign-in isn't set up yet.");
+  if (status === 'signed-in') message('Signed in. Your progress from this browser has been added to your account.');
+  void fetchAccount().then((r) => {
+    available = !!r?.configured;
+    if (r && r.configured && !r.user && account()) void signOut(); // session expired or revoked
+    renderAccount();
+  });
+  renderAccount();
+  window.addEventListener('fl:account', renderAccount);
+  window.addEventListener('fl:sync', renderAccount);
+  $('#acct-signout').addEventListener('click', async () => {
+    await signOut();
+    message('Signed out. Your progress stays in this browser.');
+  });
+  $('#acct-delete').addEventListener('click', async () => {
+    if (!confirm('Delete your Broke Prod account and the progress saved in it? Progress in this browser stays.')) return;
+    try {
+      await deleteAccount();
+      message('Account deleted.');
+    } catch {
+      message("Couldn't delete the account right now. Please try again.");
+    }
   });
   render();
   window.addEventListener('fl:progress', render);
@@ -195,6 +270,19 @@ const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').s
 <style>
   .profile-h { margin-top: 8px; }
   .lead { font-size: var(--t-1); max-width: 60ch; }
+  .account { max-width: 760px; margin-bottom: 24px; border-top: 8px solid var(--c-supply); display: grid; gap: 10px; }
+  .acct-out { display: grid; gap: 12px; justify-items: start; }
+  .acct-text { margin: 0; }
+  .acct-in { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .acct-avatar { width: 48px; height: 48px; border: 3px solid #fff; image-rendering: auto; }
+  .acct-who { flex: 1; min-width: 180px; }
+  .acct-who p { margin: 0; }
+  .acct-sync { font-size: var(--t-0); }
+  .acct-actions { display: flex; gap: 14px; }
+  .link-btn { font: inherit; font-family: var(--font-display); color: var(--ink-soft); background: none; border: 0; padding: 4px 0; cursor: pointer; text-decoration: underline; }
+  .link-btn:hover { color: var(--gold); }
+  .danger-link { color: var(--s-down); }
+  .acct-msg { margin: 0; color: var(--gold); font-size: var(--t-0); }
   .level-card { max-width: 760px; border-top: 8px solid var(--gold); }
   .kicker { margin: 0; font-family: var(--font-display); color: var(--gold); font-size: var(--t-0); }
   .lvl-name { font-size: var(--t-4); margin: 4px 0 12px; }

@@ -43,6 +43,8 @@ export interface Progress {
   days?: string[];
   /** per local date: daily quiz answers and bonuses */
   daily?: Record<string, DailyProgress>;
+  /** when progress was last reset (ms); a newer reset wins over older copies when syncing */
+  resetAt?: number;
 }
 
 export interface DailyProgress {
@@ -302,4 +304,86 @@ export function earnedBadges(progress: Progress, index: IndexEntry[]) {
     const [have, goal] = b.measure(progress, index);
     return goal > 0 && have >= goal;
   });
+}
+
+// ---------- Sync across devices (Phase 5 accounts) ----------
+/** XP rebuilt from what is recorded; every award in the game leaves a record. */
+export function computeXp(p: Progress, index: Pick<IndexEntry, 'id' | 'severity'>[]) {
+  const severity = new Map(index.map((e) => [e.id, e.severity]));
+  let xp = 0;
+  for (const [id, ip] of Object.entries(p.incidents ?? {})) {
+    for (const depth of Object.keys(ip.read ?? {}) as Depth[]) if (depth in XP.read) xp += readXp(depth, severity.get(id) ?? 3);
+    if (ip.replayDone) xp += XP.replayDone;
+    xp += Object.values(ip.predictions ?? {}).filter(Boolean).length * XP.prediction;
+    xp += Object.values(ip.quiz ?? {}).filter((a) => a.correct).length * XP.quizCorrect;
+    for (const r of Object.values(ip.interview ?? {})) xp += XP.interview[r] ?? 0;
+  }
+  for (const d of Object.values(p.daily ?? {})) {
+    xp += Object.values(d.quiz ?? {}).filter((a) => a.correct).length * XP.dailyQuizCorrect;
+    if (d.quizDone) xp += XP.dailyQuizDone;
+    if (d.iotd) xp += XP.incidentOfTheDay;
+  }
+  return xp;
+}
+
+const union = (a?: string[], b?: string[]) => [...new Set([...(a ?? []), ...(b ?? [])])];
+/** Answers recorded on `a` win over `b` (an answer, once given, is final). */
+const keepFirst = <T>(a?: Record<string, T>, b?: Record<string, T>) => ({ ...(b ?? {}), ...(a ?? {}) });
+
+function mergeIncident(a: IncidentProgress | undefined, b: IncidentProgress | undefined): IncidentProgress {
+  const x = { ...emptyIncident(), ...(a ?? {}) };
+  const y = { ...emptyIncident(), ...(b ?? {}) };
+  const out: IncidentProgress = {
+    read: { ...y.read, ...x.read },
+    predictions: keepFirst(x.predictions, y.predictions),
+    quiz: keepFirst(x.quiz, y.quiz),
+    interview: keepFirst(x.interview, y.interview),
+  };
+  if (x.replayDone || y.replayDone) out.replayDone = true;
+  const visited = Math.max(x.visitedAt ?? 0, y.visitedAt ?? 0);
+  if (visited) out.visitedAt = visited;
+  return out;
+}
+
+/**
+ * Merge two copies of progress (e.g. the account's and this browser's). Everything earned on
+ * either side is kept; if both answered the same question, `a`'s answer wins. A reset is the
+ * exception: the copy with the newer `resetAt` replaces the other wholesale.
+ */
+export function mergeProgress(a: Progress | null | undefined, b: Progress | null | undefined, index: Pick<IndexEntry, 'id' | 'severity'>[]): Progress {
+  if (!a) return b ? { ...emptyProgress(), ...b } : emptyProgress();
+  if (!b) return { ...emptyProgress(), ...a };
+  if ((a.resetAt ?? 0) !== (b.resetAt ?? 0)) return { ...emptyProgress(), ...((a.resetAt ?? 0) > (b.resetAt ?? 0) ? a : b) };
+  const incidents: Record<string, IncidentProgress> = {};
+  for (const id of union(Object.keys(a.incidents ?? {}), Object.keys(b.incidents ?? {}))) {
+    incidents[id] = mergeIncident(a.incidents?.[id], b.incidents?.[id]);
+  }
+  const daily: Record<string, DailyProgress> = {};
+  for (const key of union(Object.keys(a.daily ?? {}), Object.keys(b.daily ?? {}))) {
+    const x = a.daily?.[key] ?? {};
+    const y = b.daily?.[key] ?? {};
+    const d: DailyProgress = {};
+    if (x.quiz || y.quiz) d.quiz = keepFirst(x.quiz, y.quiz);
+    if (x.quizDone || y.quizDone) d.quizDone = true;
+    if (x.iotd || y.iotd) d.iotd = true;
+    daily[key] = d;
+  }
+  const lastA = a.lastVisited ? incidents[a.lastVisited]?.visitedAt ?? 0 : -1;
+  const lastB = b.lastVisited ? incidents[b.lastVisited]?.visitedAt ?? 0 : -1;
+  const out: Progress = {
+    v: 1,
+    xp: 0,
+    incidents,
+    seenBadges: union(a.seenBadges, b.seenBadges),
+  };
+  const lastVisited = lastB > lastA ? b.lastVisited : a.lastVisited ?? b.lastVisited;
+  if (lastVisited) out.lastVisited = lastVisited;
+  const secrets = union(a.secrets, b.secrets);
+  if (secrets.length) out.secrets = secrets;
+  const days = union(a.days, b.days).sort();
+  if (days.length) out.days = days;
+  if (Object.keys(daily).length) out.daily = daily;
+  if (a.resetAt) out.resetAt = a.resetAt;
+  out.xp = Math.max(a.xp ?? 0, b.xp ?? 0, computeXp(out, index));
+  return out;
 }

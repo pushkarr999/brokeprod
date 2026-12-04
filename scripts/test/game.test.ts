@@ -81,3 +81,66 @@ test('dailyQuizzesDone counts finished days only', () => {
   assert.equal(dailyQuizzesDone(p), 2);
   assert.equal(dailyQuizzesDone(emptyProgress()), 0);
 });
+
+// ---------- sync merge ----------
+import { mergeProgress, computeXp, readXp, XP, type Progress } from '../../src/lib/game.ts';
+
+const sev = [{ id: 'a', severity: 5 }, { id: 'b', severity: 1 }];
+const base = (): Progress => ({ v: 1, xp: 0, incidents: {}, seenBadges: [] });
+
+test('computeXp rebuilds XP from every kind of record', () => {
+  const p: Progress = {
+    ...base(),
+    incidents: {
+      a: { read: { quick: true, deep: true }, replayDone: true, predictions: { 1: true, 2: false }, quiz: { 0: { choice: 1, correct: true }, 1: { choice: 0, correct: false } }, interview: { 0: 'got', 1: 'missed' } },
+    },
+    daily: { '2026-06-01': { quiz: { 0: { choice: 0, correct: true } }, quizDone: true, iotd: true } },
+  };
+  const want = readXp('quick', 5) + readXp('deep', 5) + XP.replayDone + XP.prediction + XP.quizCorrect + XP.interview.got + XP.interview.missed
+    + XP.dailyQuizCorrect + XP.dailyQuizDone + XP.incidentOfTheDay;
+  assert.equal(computeXp(p, sev), want);
+});
+
+test('merge keeps everything earned on either device and recomputes XP', () => {
+  const phone: Progress = { ...base(), xp: readXp('quick', 5), incidents: { a: { read: { quick: true }, predictions: {}, quiz: {}, interview: {}, visitedAt: 10 } }, lastVisited: 'a', days: ['2026-06-01'], seenBadges: ['x'] };
+  const laptop: Progress = { ...base(), xp: readXp('engineer', 1) + XP.quizCorrect, incidents: { b: { read: { engineer: true }, predictions: {}, quiz: { 0: { choice: 2, correct: true } }, interview: {}, visitedAt: 20 } }, lastVisited: 'b', days: ['2026-06-02'], secrets: ['night-shift'], seenBadges: ['y'] };
+  const m = mergeProgress(phone, laptop, sev);
+  assert.deepEqual(Object.keys(m.incidents).sort(), ['a', 'b']);
+  assert.equal(m.xp, phone.xp + laptop.xp);
+  assert.deepEqual(m.days, ['2026-06-01', '2026-06-02']);
+  assert.deepEqual(m.seenBadges.sort(), ['x', 'y']);
+  assert.deepEqual(m.secrets, ['night-shift']);
+  assert.equal(m.lastVisited, 'b', 'most recently visited incident wins');
+  assert.deepEqual(mergeProgress(laptop, phone, sev).incidents, m.incidents);
+});
+
+test('merge: the first side wins when both answered the same question, and is idempotent', () => {
+  const a: Progress = { ...base(), incidents: { a: { read: {}, predictions: {}, quiz: { 0: { choice: 1, correct: true } }, interview: { 0: 'got' } } } };
+  const b: Progress = { ...base(), incidents: { a: { read: {}, predictions: {}, quiz: { 0: { choice: 2, correct: false }, 1: { choice: 0, correct: true } }, interview: { 0: 'missed' } } } };
+  const m = mergeProgress(a, b, sev);
+  assert.deepEqual(m.incidents.a.quiz, { 0: { choice: 1, correct: true }, 1: { choice: 0, correct: true } });
+  assert.equal(m.incidents.a.interview[0], 'got');
+  assert.equal(m.xp, 2 * XP.quizCorrect + XP.interview.got);
+  assert.deepEqual(mergeProgress(m, m, sev), m);
+  assert.deepEqual(mergeProgress(m, b, sev), m);
+});
+
+test('merge never lowers XP below either copy', () => {
+  const a: Progress = { ...base(), xp: 999 };
+  assert.equal(mergeProgress(a, base(), sev).xp, 999);
+});
+
+test('merge: the newer reset replaces the older copy wholesale', () => {
+  const old: Progress = { ...base(), xp: 50, incidents: { a: { read: { quick: true }, predictions: {}, quiz: {}, interview: {} } } };
+  const wiped: Progress = { ...base(), resetAt: 1000 };
+  assert.deepEqual(mergeProgress(old, wiped, sev), { ...base(), resetAt: 1000 });
+  assert.deepEqual(mergeProgress(wiped, old, sev), { ...base(), resetAt: 1000 });
+  const after: Progress = { ...base(), resetAt: 1000, xp: 5, incidents: { b: { read: {}, predictions: { 1: true }, quiz: {}, interview: {} } } };
+  assert.equal(mergeProgress(wiped, after, sev).xp, 5, 'same reset: normal merge');
+});
+
+test('merge with nothing on one side', () => {
+  const a: Progress = { ...base(), xp: 3 };
+  assert.deepEqual(mergeProgress(null, a, sev), a);
+  assert.deepEqual(mergeProgress(a, undefined, sev), a);
+});

@@ -30,9 +30,14 @@ function save(p: Progress) {
 }
 
 export function reset() {
-  memory = emptyProgress();
-  try { localStorage.removeItem(KEY); } catch {}
-  window.dispatchEvent(new CustomEvent('fl:progress', { detail: memory }));
+  // resetAt lets a synced account know this reset is newer than copies on other devices
+  save({ ...emptyProgress(), resetAt: Date.now() });
+}
+
+/** Replace progress wholesale (after merging with the account's copy). No XP toasts. */
+export function replaceAll(p: Progress) {
+  save(p);
+  void announceBadges();
 }
 
 export function incident(id: string): IncidentProgress {

@@ -19,7 +19,7 @@ npm run preview      # serve the production build (full-text search works here)
 npm run check        # astro check (types) + incident schema validation
 npm run check:links  # schema validation + every source/go-deeper URL must return HTTP 200
 npm run smoke        # desktop + mobile browser smoke test against a running preview
-npm run test:game    # unit tests for the pure game rules (streaks, daily picks)
+npm run test:game    # unit tests: game rules (streaks, daily picks, sync merge) and account handlers
 ```
 
 `npm run smoke` drives Chromium through `playwright-core`. It looks for a Playwright Chromium in `~/.cache/ms-playwright`, or set `CHROME_PATH`.
@@ -132,7 +132,7 @@ npm run pipeline:links             # monthly link check
 - **Email signup**: a box on the home page and a compact one on other pages. Addresses go to the Cloudflare D1 database `brokeprod-signups` through the Pages Function [functions/api/subscribe.ts](functions/api/subscribe.ts), with a honeypot, validation and de-duplication. Nothing is sent until about 1,000 signups. Check with `npm run signups:count` or `npm run signups:export` (needs `wrangler login`).
 - **Launch kit**: Show HN, Reddit, dev.to and LinkedIn drafts, plus a pre-launch checklist, in [docs/launch-kit.md](docs/launch-kit.md).
 
-## What's built (Phase 5, part 1): streaks and daily habit
+## What's built (Phase 5): streaks, daily habit, accounts and sync
 
 - **Streaks:** a day counts when you earn any XP. Your streak is the number of days in a row, using your local date. It stays alive until the end of a day you missed, so "yesterday" still counts until midnight. The header shows `▲n` (dimmed when today isn't done yet), and a pop-up appears when the first XP of a day extends it.
 - **Daily page** (`/daily/`):
@@ -146,10 +146,36 @@ npm run pipeline:links             # monthly link check
 
 The rules are pure functions in [src/lib/game.ts](src/lib/game.ts), tested in [scripts/test/game.test.ts](scripts/test/game.test.ts). Progress gains two optional fields, `days` and `daily`. Saved progress from earlier versions keeps working unchanged.
 
-**Still open in Phase 5:**
+### Accounts and sync (GitHub login)
 
-- Accounts and sync across devices. This needs owner decisions: a provider (Supabase as in the spec, or Cloudflare D1, which the signup box already uses) and a login method (email magic link needs an email-sending key; GitHub login needs an OAuth app).
-- Newsletter sending. This waits for about 1,000 signups.
+Sign-in is optional. The game still runs from `localStorage`, and an account keeps that copy merged across devices.
+
+- **Sign in:** the profile page has a "Sign in with GitHub" button. Signing in adds this browser's progress to the account, so nothing earned before signing in is lost.
+- **Sync:** after that, each change is pushed about 1.5 seconds later, and every page load pulls in progress from other devices.
+- **Merging:** everything earned on either device is kept. If two devices answered the same question, the first saved answer wins. XP is rebuilt from the records ([`mergeProgress`](src/lib/game.ts)). A reset wipes the account too, and other devices follow it on their next load. A browser signing in for the first time still brings its own progress along.
+- **Conflicts:** saves are versioned. A stale save gets HTTP 409, and the browser fetches, merges and retries.
+- **Privacy:** we store only the GitHub user id, username and avatar URL. There is no email, and the GitHub token is used once and discarded. Sessions are 90-day HttpOnly, Secure, SameSite=Lax cookies, and only a SHA-256 hash of each session token is stored. Writes from other origins are refused. "Delete account" removes the user, their sessions and their saved progress.
+- **Storage:** the same D1 database as signups, bound as `DB`. The `users`, `sessions` and `progress` tables are created automatically on first use (see [db/schema.sql](db/schema.sql)).
+- **Code:**
+  - Handlers live in [src/lib/accounts.ts](src/lib/accounts.ts), behind thin wrappers in `functions/api/`: `auth/github/login`, `auth/github/callback`, `auth/logout`, `account` (GET and DELETE) and `progress` (GET and PUT).
+  - The browser side is [src/scripts/sync.ts](src/scripts/sync.ts).
+  - Tests in [scripts/test/accounts.test.ts](scripts/test/accounts.test.ts) run every handler against a real SQLite database with GitHub stubbed.
+- **Before setup:** until the GitHub secrets are set, `/api/account` reports `configured: false` and the profile hides the account box.
+
+**Setup (owner, once):**
+
+1. Create a GitHub OAuth app in GitHub → Settings → Developer settings → OAuth Apps → New OAuth App, with these values:
+   - Homepage URL: `https://brokeprod.pages.dev`
+   - Authorization callback URL: `https://brokeprod.pages.dev/api/auth/github/callback`
+2. Copy its Client ID, then generate a client secret.
+3. In Cloudflare → Workers & Pages → brokeprod → Settings → Variables and Secrets, add these for Production:
+   - `GITHUB_CLIENT_ID`
+   - `GITHUB_CLIENT_SECRET` (type: Secret)
+4. Redeploy so the Functions pick up the secrets (Deployments → latest → Retry deployment, or push any commit).
+
+Sign-in only works on the production URL, because a GitHub OAuth app allows one callback URL.
+
+**Still open in Phase 5:** newsletter sending, which waits for about 1,000 signups.
 
 ## Project layout
 
@@ -158,14 +184,14 @@ src/content/incidents/   incident YAML files
 src/lib/                 schema, taxonomy, data helpers
 src/pages/               index, explore, daily, interview, profile, drafts, incidents/[id], og/[id].png, data/*.json, 404
 src/components/          cards, badges, severity meter, logo
-src/scripts/             client code: progress store, incident page, replay player, pixel icons
+src/scripts/             client code: progress store, account sync, incident page, replay player, pixel icons
 src/styles/              global.css (tokens + RPG windows), game.css (quiz, player, game UI)
 scripts/                 validate-incidents.mjs, smoke.mjs; test/ (game rule unit tests)
 scripts/pipeline/        candidates, source, finish, decide, summarize, collect, backfill queue, link check, lib/, tests
 pipeline/                state.json (watch queue), backfill queue + progress; work/ (local, ignored)
 .claude/commands/        write-incidents.md: the writer's instructions (weekly run and /write-incidents)
-functions/api/           subscribe.ts (Cloudflare Pages Function for signups)
-db/                      schema.sql (D1 signups table)
+functions/api/           Cloudflare Pages Functions: subscribe (signups), auth/github/*, auth/logout, account, progress
+db/                      schema.sql (D1 tables: signups, users, sessions, progress)
 docs/                    launch-kit.md
 .github/workflows/       ci, collect, weekly, link-check
 ```
